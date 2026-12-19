@@ -397,6 +397,9 @@ only and were never released.
   smallest type is replaced by a sentence saying so, instead of stopping
   the knit with a message about
   [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md).
+- Tables keep single spacing whatever the flextable version; tests
+  accept flextable 0.10’s way of writing superscripts and line height in
+  HTML.
 - Generated titles keep a lone capital letter from a variable name:
   `vitamin_A` is “Vitamin A”, not “Vitamin a”.
 - [`apa.afex.table()`](https://dstanley4.github.io/apaTables/reference/apa.afex.table.md)

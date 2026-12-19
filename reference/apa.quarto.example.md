@@ -96,8 +96,8 @@ out <- file.path(tempdir(), "apaTables-examples.qmd")
 apa.quarto.example(filename = out)
 #> Installed the apaquarto extension apaTables ships (version 5.0.18+apaTables.36) at _extensions/wjschne/apaquarto.
 #> Wrote two example documents (the apaquarto extension is already installed alongside them):
-#>   /tmp/RtmpOW9M1v/apaTables-examples-pdf.qmd  (renders to PDF; needs a LaTeX engine such as TinyTeX)
-#>   /tmp/RtmpOW9M1v/apaTables-examples-docx.qmd  (renders to Word; no LaTeX needed)
+#>   /tmp/RtmpKDpoDo/apaTables-examples-pdf.qmd  (renders to PDF; needs a LaTeX engine such as TinyTeX)
+#>   /tmp/RtmpKDpoDo/apaTables-examples-docx.qmd  (renders to Word; no LaTeX needed)
 #> The repeated-measures page in each needs the afex and tidyr packages: install.packages(c("afex", "tidyr"))
 
 # (delete the demo files, and the extension folder installed beside them)

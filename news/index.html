@@ -118,6 +118,7 @@
 <li>A wide table in a plain <code>format: pdf</code> Quarto document or an R Markdown PDF is shrunk to fit the upright page. It was set for a rotated page that only the apaquarto formats make, so its last columns ran off the page.</li>
 <li>Quarto Word documents: a table is laid out for the page of the Word reference document, not for PDF settings in the YAML (<code>documentmode: jou</code>, <code>geometry:</code>, <code>a4paper:</code>), which no longer put PDF warnings into a Word or HTML document or stop a table from rotating. In a document listing several formats, each render reads the settings of its own format. A document that names its own <code>reference-doc:</code> gets that document’s page, upright. An explicit <code>font.size</code> is laid out at the size Word prints, so a table that needs the rotated page at that size gets it.</li>
 <li>R Markdown Word reports: a table too wide for the page even in the smallest type is replaced by a sentence saying so, instead of stopping the knit with a message about <code><a href="../reference/apa.save.html">apa.save()</a></code>.</li>
+<li>Tables keep single spacing whatever the flextable version; tests accept flextable 0.10’s way of writing superscripts and line height in HTML.</li>
 <li>Generated titles keep a lone capital letter from a variable name: <code>vitamin_A</code> is “Vitamin A”, not “Vitamin a”.</li>
 <li>
 <code><a href="../reference/apa.afex.table.html">apa.afex.table()</a></code> with <code>table.title = NA</code> or <code>NULL</code> gives the default title instead of an R error.</li>
