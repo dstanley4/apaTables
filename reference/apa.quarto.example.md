@@ -42,7 +42,7 @@ automatically, which is why they render with no other setup.
 ## Usage
 
 ``` r
-apa.quarto.example(filename = "apaTables-examples.qmd", overwrite = FALSE)
+apa.quarto.example(filename, overwrite = FALSE)
 ```
 
 ## Arguments
@@ -52,11 +52,11 @@ apa.quarto.example(filename = "apaTables-examples.qmd", overwrite = FALSE)
   Path used as the stem for both files. A `.qmd` extension, if present,
   is stripped before deriving the two output names:
   `apa.quarto.example(filename = "apaTables-examples.qmd")` writes
-  `apaTables-examples-pdf.qmd` and `apaTables-examples-docx.qmd`. A bare
-  name (the default) is written in the current working directory (the
-  folder R is currently using); an absolute or `~` path is written
-  wherever it points. Alongside the two files, this also creates (or
-  repairs, via
+  `apaTables-examples-pdf.qmd` and `apaTables-examples-docx.qmd`. There
+  is no default: the function writes files, so it is told where. A bare
+  name is written in the current working directory (the folder R is
+  currently using); an absolute or `~` path is written wherever it
+  points. Alongside the two files, this also creates (or repairs, via
   [`apa.quarto.setup`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md))
   an `_extensions/wjschne/apaquarto` folder in the same directory, so
   both files render without any extra setup.
@@ -96,8 +96,8 @@ out <- file.path(tempdir(), "apaTables-examples.qmd")
 apa.quarto.example(filename = out)
 #> Installed the apaquarto extension apaTables ships (version 5.0.18+apaTables.36) at _extensions/wjschne/apaquarto.
 #> Wrote two example documents (the apaquarto extension is already installed alongside them):
-#>   /tmp/Rtmp0T9w6y/apaTables-examples-pdf.qmd  (renders to PDF; needs a LaTeX engine such as TinyTeX)
-#>   /tmp/Rtmp0T9w6y/apaTables-examples-docx.qmd  (renders to Word; no LaTeX needed)
+#>   /tmp/RtmpOW9M1v/apaTables-examples-pdf.qmd  (renders to PDF; needs a LaTeX engine such as TinyTeX)
+#>   /tmp/RtmpOW9M1v/apaTables-examples-docx.qmd  (renders to Word; no LaTeX needed)
 #> The repeated-measures page in each needs the afex and tidyr packages: install.packages(c("afex", "tidyr"))
 
 # (delete the demo files, and the extension folder installed beside them)

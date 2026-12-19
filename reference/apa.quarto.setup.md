@@ -4,7 +4,7 @@ You already have a project folder, and you want apaTables tables to come
 out APA-formatted when the documents in it render. Run this once, in the
 R console, from that folder:
 
-    apa.quarto.setup()
+    apa.quarto.setup(path = ".")
 
 It puts the apaquarto extension into an `_extensions` folder beside your
 document. **What gets installed is not the standard apaquarto release**:
@@ -13,8 +13,8 @@ not yet in the standard release. That is also why this command exists at
 all. Running `quarto add` or `quarto update` in a project silently
 replaces the tested copy with the standard one – while reporting
 `[No Change]` – which brings back bugs in table numbering and in where
-the note of a long table lands. Running `apa.quarto.setup()` again puts
-the tested copy back.
+the note of a long table lands. Running `apa.quarto.setup(path = ".")`
+again puts the tested copy back.
 
 It is safe to run at any time: on a project that is already correct it
 does nothing and says nothing. When it does repair something during a
@@ -25,19 +25,23 @@ into it.
 ## Usage
 
 ``` r
-apa.quarto.setup(path = ".", auto = TRUE, force = FALSE)
+apa.quarto.setup(path, auto = TRUE, force = FALSE)
 ```
 
 ## Arguments
 
 - path:
 
-  Project folder. Defaults to the current directory. During a render, if
-  this folder has no copy of the extension, the copy in a parent folder
-  of the same Quarto project is used instead (Quarto finds extensions
-  there too). `apa.quarto.setup()` never changes a folder above the
-  project folder (the one with `_quarto.yml`), and outside a Quarto
-  project it changes only the folder given here.
+  Project folder. There is no default: the function writes files, so it
+  is told where; `path = "."` is the folder R is working in. During a
+  render a call with no `path` uses the folder of the document, so a
+  document written by an earlier version, which calls
+  `apa.quarto.setup()` with nothing in it, still renders. During a
+  render, if this folder has no copy of the extension, the copy in a
+  parent folder of the same Quarto project is used instead (Quarto finds
+  extensions there too). `apa.quarto.setup()` never changes a folder
+  above the project folder (the one with `_quarto.yml`), and outside a
+  Quarto project it changes only the folder given here.
 
 - auto:
 
@@ -46,12 +50,19 @@ apa.quarto.setup(path = ".", auto = TRUE, force = FALSE)
 
 - force:
 
-  Overwrite a copy that IS ours but has been edited locally? Defaults to
-  `FALSE`, so your own edits survive.
+  Overwrite a copy that IS ours, of the same version, but has been
+  edited locally? Defaults to `FALSE`, so your own edits survive until
+  apaTables itself is updated: the next `apa.quarto.setup()` after an
+  update replaces every file apaTables ships, edited or not. Files you
+  added to the folder are always kept.
 
 ## Value
 
-Invisibly, a list with `action`, `version`, `found` and `path`.
+Invisibly, a list with `action`, `version`, `found` and `path`. During a
+render, an update that cannot be made (a read-only file, a linked
+folder) does not stop the render: it gives a warning, `action` is
+`"failed"`, and the document is rendered with the copy already in the
+project.
 
 ## Quarto documents
 
@@ -65,7 +76,7 @@ R console, from the folder that contains – or will contain – your `.qmd`
 document:
 
     library(apaTables)
-    apa.quarto.setup()
+    apa.quarto.setup(path = ".")
 
 This puts an `_extensions/wjschne/apaquarto` folder next to your
 document, and the YAML header – the settings block between `---` lines
@@ -92,15 +103,15 @@ run `quarto add wjschne/apaquarto` or
 both commands silently replace the patched copy with the plain,
 unpatched extension, while reporting `[No Change]`. That reintroduces
 bugs in table numbering and in where the note of a long table lands. If
-you have already run one of those commands, running `apa.quarto.setup()`
-again puts the tested copy back.
+you have already run one of those commands, running
+`apa.quarto.setup(path = ".")` again puts the tested copy back.
 
 Sending a coauthor or reviewer the whole project folder carries
 `_extensions/` with it, so they do nothing extra. Sending only the
-`.qmd` file does not: they must run `apa.quarto.setup()` in that folder
-themselves before rendering, because with the extension folder absent,
-Quarto fails before any R code runs, so nothing can repair itself
-automatically.
+`.qmd` file does not: they must run `apa.quarto.setup(path = ".")` in
+that folder themselves before rendering, because with the extension
+folder absent, Quarto fails before any R code runs, so nothing can
+repair itself automatically.
 
 ## See also
 

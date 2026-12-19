@@ -107,13 +107,14 @@ found this approach can under some circumstances lead to inaccurate
 confidence intervals on proportion-of-variance values. The interval is
 symmetric and, for a small effect, can extend below 0; the limits are
 held to the range 0 to 1, so a lower limit can print as .00 where the
-formula gave a negative value.
+formula gave a negative value. Near zero the interval can also be very
+narrow, even \[.00, .00\]; that reflects the approximation, not
+precision in the estimate.
 
 The confidence interval for R-squared – and, when a model has a single
 predictor, the interval for the semi-partial correlation squared of that
-predictor, which then equals R-squared – is computed by
-[`MBESS::ci.R2()`](https://rdrr.io/pkg/MBESS/man/ci.R2.html) using the
-noncentral F distribution for fixed predictors.
+predictor, which then equals R-squared – is computed from the noncentral
+F distribution for fixed predictors (Steiger & Fouladi, 1992).
 
 The confidence interval for b is the one
 [`confint`](https://rdrr.io/r/stats/confint.html) gives. The interval
@@ -136,7 +137,8 @@ note defines only the columns shown.
 An unordered categorical predictor is shown with each level compared
 with the first level (the default coding in R), so the rows are labeled
 by level, such as `factor(cyl)6`. This holds even when
-`options(contrasts = c("contr.sum", "contr.poly"))` was set before the
+`options(contrasts = c("contr.sum", "contr.poly"))`, or any other
+session-wide contrasts line such as `contr.helmert`, was set before the
 model was fitted, as is common for an ANOVA: `apa.reg.table()` fits the
 model again with the default coding, which gives the same fit and
 R-squared. Coding chosen for one model – in `lm(contrasts = ...)`, with
@@ -173,7 +175,9 @@ apaTables from the table itself; on this route there is no way to supply
 your own wording at this time. Tables are set in 12 point, and a table
 too wide for an upright page gets a rotated (landscape) page rather than
 smaller type – so a wide table coming out sideways is expected, not an
-error.
+error. Only a table too wide even for a rotated page is set smaller;
+below 6 point apa.save() warns, and a table that cannot fit at any size
+stops it, with no file written.
 
 ## Quarto documents
 
@@ -268,15 +272,15 @@ in the text or are collected at the end of the manuscript. There is
 nothing to add to the chunk and nothing to add to the YAML header. A
 table wider still – wider than even a rotated page – is printed smaller
 instead, as small as it has to be so that no column is cut off. If that
-takes the type below 6 points, a warning in the rendered draft says so
-and points to
+takes the type below 6 points, a warning in the rendered draft says so;
+splitting the variables into two tables keeps the type readable. A table
+too tall for the page needs nothing either: it continues onto the next
+page by itself, with the column headings repeated at the top of each
+continuation and the note below the last piece. In
 [`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-for a full-size Word version. A table too tall for the page needs
-nothing either: it continues onto the next page by itself, with the
-column headings repeated at the top of each continuation and the note
-below the last piece. None of this applies to
-[`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-files: there, each table sits alone on a page, always at full size.
+files each table sits alone on a page in 12 point type, turned sideways
+when it is too wide; only a table too wide even for a rotated page is
+set smaller.
 
 To see this table (and every apaTables table type) in a complete working
 document, type `apa.quarto.example(filename = "apaTables-examples.qmd")`
@@ -319,10 +323,6 @@ Educational and Psychological Measurement, 68(5), 734-741.
 Jones, J. A., & Waller, N. G. (2013). Computing confidence intervals for
 standardized regression coefficients. Psychological Methods, 18(4),
 435-453.
-
-Kelley, K. (2007). Constructing confidence intervals for standardized
-effect sizes: Theory, application, and implementation. Journal of
-Statistical Software, 20(8), 1-24.
 
 Steiger, J. H., & Fouladi, R. T. (1992). R2: A computer program for
 interval estimation, power calculation, and hypothesis testing for the
@@ -372,22 +372,22 @@ table1
 #> Regression Predicting Sales
 #>  
 #> 
-#>    Predictor       b       b_95%_CI beta  beta_95%_CI Unique_R2 Unique_95%_CI
-#>  (Intercept) 41.12** [22.72, 59.53]                                          
-#>      adverts  0.09**   [0.07, 0.10] 0.52 [0.44, 0.61]     .27**    [.18, .36]
-#>      airplay  3.59**   [3.02, 4.15] 0.55 [0.46, 0.63]     .29**    [.20, .38]
-#>                                                                              
-#>                                                                              
-#>                                                                              
-#>      r             Fit
-#>                       
-#>  .58**                
-#>  .60**                
-#>            R2 = .629**
-#>        95% CI[.55,.69]
-#>                       
+#>    Predictor       b       b_95%_CI beta  beta_95%_CI sr2 sr2_95%_CI     r
+#>  (Intercept) 41.12** [22.72, 59.53]                                       
+#>      adverts  0.09**   [0.07, 0.10] 0.52 [0.44, 0.61] .27 [.18, .36] .58**
+#>      airplay  3.59**   [3.02, 4.15] 0.55 [0.46, 0.63] .29 [.20, .38] .60**
+#>                                                                           
+#>                                                                           
+#>                                                                           
+#>                Fit
+#>                   
+#>                   
+#>                   
+#>        R2 = .629**
+#>  95% CI [.55, .69]
+#>                   
 #> 
-#> Note. N = 200. b = unstandardized regression weight. beta = standardized regression weight. Unique R2 = semipartial correlation squared. r = zero-order correlation. CI = confidence interval.  
+#> Note. N = 200. b = unstandardized regression weight. beta = standardized regression weight. sr2 = semipartial correlation squared (the unique R2 for that predictor). r = zero-order correlation. CI = confidence interval. A significant b indicates that beta and sr2 are also significant. 
 #> * indicates p < .05. ** indicates p < .01.
 #>  
 #> 

@@ -115,9 +115,10 @@ to make PDF and Word manuscripts, respectively.
 The mean and standard deviation for each cell use the cases in that cell
 with a value on `dv`; a case with a missing value on `dv`, `iv1` or
 `iv2` is left out. With `show.conf.interval = TRUE`, the 95% confidence
-interval for each cell mean is the one-sample *t* interval from
-[`t.test`](https://rdrr.io/r/stats/t.test.html), which uses only the
-scores in that cell, not a pooled error term.
+interval for each cell mean is the one-sample *t* interval (the one
+[`t.test`](https://rdrr.io/r/stats/t.test.html) reports), which uses
+only the scores in that cell, not a pooled error term. A cell whose
+scores are all the same gets an interval of zero width, \[*M*, *M*\].
 
 `dv` must be numeric (a TRUE/FALSE `dv` gives proportions). A level of
 `iv1` or `iv2` that no row of `data` has (for example, one left over
@@ -152,7 +153,9 @@ apaTables from the table itself; on this route there is no way to supply
 your own wording at this time. Tables are set in 12 point, and a table
 too wide for an upright page gets a rotated (landscape) page rather than
 smaller type – so a wide table coming out sideways is expected, not an
-error.
+error. Only a table too wide even for a rotated page is set smaller;
+below 6 point apa.save() warns, and a table that cannot fit at any size
+stops it, with no file written.
 
 ## Quarto documents
 
@@ -247,15 +250,15 @@ in the text or are collected at the end of the manuscript. There is
 nothing to add to the chunk and nothing to add to the YAML header. A
 table wider still – wider than even a rotated page – is printed smaller
 instead, as small as it has to be so that no column is cut off. If that
-takes the type below 6 points, a warning in the rendered draft says so
-and points to
+takes the type below 6 points, a warning in the rendered draft says so;
+splitting the variables into two tables keeps the type readable. A table
+too tall for the page needs nothing either: it continues onto the next
+page by itself, with the column headings repeated at the top of each
+continuation and the note below the last piece. In
 [`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-for a full-size Word version. A table too tall for the page needs
-nothing either: it continues onto the next page by itself, with the
-column headings repeated at the top of each continuation and the note
-below the last piece. None of this applies to
-[`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-files: there, each table sits alone on a page, always at full size.
+files each table sits alone on a page in 12 point type, turned sideways
+when it is too wide; only a table too wide even for a rotated page is
+set smaller.
 
 To see this table (and every apaTables table type) in a complete working
 document, type `apa.quarto.example(filename = "apaTables-examples.qmd")`
@@ -350,8 +353,8 @@ table3
 #>         alcohol                                  
 #>            None       2 Pints       4 Pints      
 #>  gender       M    SD       M    SD       M    SD
-#>  Female   60.62  4.96   62.50  6.55   57.50  7.07
-#>    Male   66.88 10.33   66.88 12.52   35.62 10.84
+#>  Female   60.63  4.96   62.50  6.55   57.50  7.07
+#>    Male   66.88 10.33   66.88 12.52   35.63 10.84
 #> 
 #> Note. M = mean. SD = standard deviation. 
 #> 

@@ -51,7 +51,7 @@ the project folder:
 
 ``` r
 
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 It installs or repairs the extension, and does nothing at all if the
@@ -99,15 +99,13 @@ why it is easy to miss. Put the tested copy back:
 
 ``` r
 
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 **Did you send someone just the `.qmd` file?** The extension lives in an
 `_extensions` folder next to the document. Send the whole folder and
 there is nothing for the recipient to do; send only the file and they
-need to run
-[`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-once before rendering.
+need to run `apa.quarto.setup(path = ".")` once before rendering.
 
 **Does your document cache the chunks** (`cache: true`)? Quarto then
 reuses the earlier output of a chunk instead of running it again. After
@@ -193,9 +191,8 @@ table or one written in markdown – continues onto the next page with
 every row, and the note prints under the last row. If rows are missing
 there, the copy of apaquarto in the project has probably been replaced
 by the standard one (running `quarto add` or `quarto update extension`
-does that). Run
-[`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-in the project to put the tested copy back, then render again.
+does that). Run `apa.quarto.setup(path = ".")` in the project to put the
+tested copy back, then render again.
 
 ## “In my PDF, a long word in a markdown table runs into the next column.”
 
@@ -261,8 +258,8 @@ which covers the same repeated-measures and mixed designs.
 
 ## “R says it cannot find `apa.cor.table()` when I render.”
 
-Every code block in a Quarto document runs in a fresh R session that
-knows nothing about your console. Add
+A Quarto document runs in a fresh R session of its own, which knows
+nothing about your console. Add
 [`library(apaTables)`](https://github.com/dstanley4/apaTables) to a
 block near the top of the document.
 

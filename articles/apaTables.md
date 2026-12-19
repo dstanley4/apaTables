@@ -232,20 +232,19 @@ apa.quarto.pdf(x = table1)
 
 If fitting the table takes the type below 6 points – where an APA table
 stops being comfortable to read – a warning in the rendered draft says
-so and points you to
-[`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-for a full-size Word version. The table in the PDF is still complete.
+so. The table in the PDF is still complete; splitting the variables into
+two tables keeps the type readable.
 
 ## Regression table overview
 
 Regression tables can be constructed using the **apa.reg.table()**
 function. The constructed table includes the unstandardized regression
 coefficient (*b* with CI), standardized regression coefficient (*beta*
-with CI), semi-partial correlation squared (labeled *Unique R*² in the
-table, with CI), the correlation ($`r`$), and the overall fit of the
-model (indexed by $`R^2`$ with CI). The *beta* and $`r`$ columns are
-left out for some models, such as weighted models or models with a
-factor predictor; the **apa.reg.table()** help page (type
+with CI), semi-partial correlation squared (*sr*², with CI), the
+correlation ($`r`$), and the overall fit of the model (indexed by
+$`R^2`$ with CI). The *beta* and $`r`$ columns are left out for some
+models, such as weighted models or models with a factor predictor; the
+**apa.reg.table()** help page (type
 [`?apa.reg.table`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
 in the console) describes when. The *album* sales dataset from Field et
 al. (2012) is used to illustrate the **apa.reg.table()** function.
@@ -480,22 +479,22 @@ apa.quarto.pdf(x = table3)
 ```
 ````
 
-One caution for PDF: a regression table with several blocks is wider
+One caution for PDF: a regression table with several blocks can be wider
 than the upright (portrait) PDF page. APA style places such a table on a
 rotated (landscape) page, and apaTables does that for you: it measures
 the table and asks apaquarto for a rotated page when one is needed.
 Nothing has to be added to the chunk or to the YAML header – the display
 line is simply `apa.quarto.pdf(x = table3)`. This two-block table (Table
-3) measures about 7.1 inches: more than the 6.5 inches an upright page
+3) measures about 6.7 inches: more than the 6.5 inches an upright page
 gives a table, but well within the 9 inches of a rotated one. So it
 lands on a rotated page at full size with every column present. A table
 wider still – wider than even a rotated page – is printed smaller
 instead, as small as it has to be so that every column is kept. If that
 takes the type below 6 points the rendered draft carries a warning
-saying so, and
+saying so.
 [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-Word output turns the page to landscape first, using smaller type only
-when even that is too narrow.
+Word output works the same way: it turns the page to landscape first,
+using smaller type only when even that is too narrow.
 
 This table is wide enough to be rotated, and
 `apa.quarto.template(x = table3)` still prints one plain chunk (named
@@ -518,7 +517,7 @@ apa.quarto.pdf(x = table3)
 
 Alongside the chunk it prints the reason, in the words it actually uses:
 
-    This table is about 7.1 inches wide -- too wide for an upright (portrait)
+    This table is about 6.7 inches wide -- too wide for an upright (portrait)
     PDF page. It will be placed on a rotated (landscape) page automatically,
     at full size. There is nothing to add to the chunk or to the YAML header of
     your document.

@@ -100,7 +100,7 @@ your `.qmd` document:
 ``` r
 
 library(apaTables)
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 (or `apa.quarto.setup(path = "path/to/project")` to act on a folder
@@ -139,9 +139,8 @@ plain, unpatched extension – while reporting `[No Change]`. That brings
 back a numbering bug (one tall table thrown onto extra pages can knock
 every table numbered after it out of sequence), and it can strand the
 note of a long table on the wrong page. If you have already run one of
-those commands, running
-[`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-again puts the tested copy back.
+those commands, running `apa.quarto.setup(path = ".")` again puts the
+tested copy back.
 
 ### Sharing a project
 
@@ -149,9 +148,8 @@ Whether a coauthor or reviewer can render your document without extra
 steps depends on what you send them. Send the whole project folder –
 `.qmd` file and `_extensions/` together – and they do nothing extra:
 Quarto finds the extension beside the document and renders. Send only
-the `.qmd` file, and they must run
-[`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-in that folder themselves before rendering. With the extension folder
+the `.qmd` file, and they must run `apa.quarto.setup(path = ".")` in
+that folder themselves before rendering. With the extension folder
 absent, Quarto fails before any R code runs, so there is no point at
 which apaTables can step in and install it for them.
 
@@ -325,21 +323,28 @@ apa.quarto.pdf(x = table1)
 ```
 ````
 
-The chunk below runs here in the vignette so you can see exactly what
-[`apa.quarto.pdf()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.pdf.md)
-contributes: the table body together with the generated title and note,
-as a PDF render shows them. In an actual apaquarto document this is
-wrapped with the table number and the placement apaquarto adds:
+The chunk below runs here in the vignette. This page is an ordinary R
+Markdown page, not an apaquarto document, so the number, title and note
+appear as plain paragraphs around the table. In an apaquarto document
+the same call gives the full APA table, with apaquarto setting the
+number, title and note in APA style:
 
 ``` r
 
 my_table <- apa.cor.table(data = attitude)
 apa.quarto.pdf(x = my_table)
-#> Warning: This document renders to `apaquarto-html`. To produce PDF, set
-#> `format: apaquarto-pdf` in the YAML.
 ```
 
+**Table 1**
+
+*Descriptive Statistics and Correlations*
+
 [TABLE]
+
+*Note*. *N* = number of cases. *M* = mean. *SD* = standard deviation.
+Values in square brackets indicate the 95% confidence interval.
+
+\* indicates *p* \< .05. \*\* indicates *p* \< .01.
 
 (One convenience: if a chunk returns an apaTables result bare, without
 the
@@ -388,13 +393,9 @@ apa.quarto.pdf(x = table1)
 
 A document that already wraps a chunk in `::: {.landscape}` markers
 keeps rendering exactly as it did; the markers are simply no longer
-something you have to write, and neither is `floatsintext: true`. Some
-tables – a multi-block regression table, for instance – are wider than
-even a landscape page. Those are printed smaller so that nothing is cut
-off, and
-[`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-Word output remains the full-size route (the Word page turns to
-landscape automatically).
+something you have to write, and neither is `floatsintext: true`. A
+table wider than even a landscape page – a correlation table with many
+variables, for instance – is printed smaller so that nothing is cut off.
 
 **Measuring is only the default – you can decide it yourself instead.**
 Every apaTables builder has a `landscape` argument. Leave it at the
@@ -431,9 +432,9 @@ apaTables prints it smaller, as small as it has to be, so that nothing
 is cut off. This happens automatically during PDF rendering; you do not
 have to do anything, and there is no setting to change. If the table has
 to go below 6 points – where an APA table stops being comfortable to
-read – a warning in the rendered draft says so and points you to
-[`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-for a full-size Word version. The table itself is still complete.
+read – a warning in the rendered draft says so. The table itself is
+still complete; splitting the variables into two tables keeps the type
+readable.
 
 Rotating a page needs a label. Give every table chunk a settings line
 `#| label: tbl-something` – the label a table needs anyway for the

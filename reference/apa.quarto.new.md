@@ -102,9 +102,8 @@ again puts the tested copy back.
 
 Sending a coauthor or reviewer the whole project folder carries
 `_extensions/` with it, so they do nothing extra. Sending only the
-`.qmd` file does not: they must run
-[`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-in that folder themselves before rendering, because with the extension
+`.qmd` file does not: they must run `apa.quarto.setup(path = ".")` in
+that folder themselves before rendering, because with the extension
 folder absent, Quarto fails before any R code runs.
 
 ## See also
@@ -127,7 +126,7 @@ to install or repair the extension in a project you already have,
 proj <- file.path(tempdir(), "apaTables-quarto-new-example")
 apa.quarto.new(path = proj)
 #> Installed the apaquarto extension apaTables ships (version 5.0.18+apaTables.36) at _extensions/wjschne/apaquarto.
-#> apaTables created /tmp/Rtmp0T9w6y/apaTables-quarto-new-example/apaTables-quarto-new-example.qmd; open it and press Preview in Positron, or run quarto render in this folder.
+#> apaTables created /tmp/RtmpOW9M1v/apaTables-quarto-new-example/apaTables-quarto-new-example.qmd; open it and press Preview in Positron, or run quarto render in this folder.
 
 # (delete the demo folder)
 unlink(proj, recursive = TRUE)

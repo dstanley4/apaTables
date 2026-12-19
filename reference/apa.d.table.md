@@ -104,8 +104,7 @@ mean difference divided by the pooled within-groups standard deviation,
 with no small-sample correction applied. Each d-value is reported as an
 absolute value, so the direction of a difference is read from the means
 of the two groups; the table note says so. Each confidence interval is
-the exact noncentral t interval computed by
-[`MBESS::ci.smd()`](https://rdrr.io/pkg/MBESS/man/ci.smd.html).
+the exact noncentral t interval (Steiger & Fouladi, 1997).
 
 Every pair of groups gets a d-value, and every d-value uses the pooled
 standard deviation. No test of equal variances is run; compare the
@@ -141,7 +140,9 @@ apaTables from the table itself; on this route there is no way to supply
 your own wording at this time. Tables are set in 12 point, and a table
 too wide for an upright page gets a rotated (landscape) page rather than
 smaller type – so a wide table coming out sideways is expected, not an
-error.
+error. Only a table too wide even for a rotated page is set smaller;
+below 6 point apa.save() warns, and a table that cannot fit at any size
+stops it, with no file written.
 
 ## Quarto documents
 
@@ -235,15 +236,15 @@ in the text or are collected at the end of the manuscript. There is
 nothing to add to the chunk and nothing to add to the YAML header. A
 table wider still – wider than even a rotated page – is printed smaller
 instead, as small as it has to be so that no column is cut off. If that
-takes the type below 6 points, a warning in the rendered draft says so
-and points to
+takes the type below 6 points, a warning in the rendered draft says so;
+splitting the variables into two tables keeps the type readable. A table
+too tall for the page needs nothing either: it continues onto the next
+page by itself, with the column headings repeated at the top of each
+continuation and the note below the last piece. In
 [`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-for a full-size Word version. A table too tall for the page needs
-nothing either: it continues onto the next page by itself, with the
-column headings repeated at the top of each continuation and the note
-below the last piece. None of this applies to
-[`apa.save`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-files: there, each table sits alone on a page, always at full size.
+files each table sits alone on a page in 12 point type, turned sideways
+when it is too wide; only a table too wide even for a rotated page is
+set smaller.
 
 To see this table (and every apaTables table type) in a complete working
 document, type `apa.quarto.example(filename = "apaTables-examples.qmd")`
@@ -277,6 +278,11 @@ is actually going to draw.
 
 Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R.
 (2009). Introduction to meta-analysis. John Wiley & Sons.
+
+Steiger, J. H., & Fouladi, R. T. (1997). Noncentrality interval
+estimation and the evaluation of statistical models. In L. L. Harlow, S.
+A. Mulaik, & J. H. Steiger (Eds.), What if there were no significance
+tests? (pp. 221-257). Lawrence Erlbaum.
 
 ## See also
 

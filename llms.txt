@@ -20,7 +20,7 @@ GitHub. The current stable version is on CRAN, see apaTables
 [here.](https://cran.r-project.org/package=apaTables)
 
 **Version 4.0.0 has not been released on CRAN yet.**
-`install.packages("apaTables")` still delivers the CRAN version (2.0.8),
+`install.packages("apaTables")` still delivers the CRAN version (2.0.x),
 which has none of the Version 4.0.0 features described on this page —
 including everything in the quick start below. To use them now, install
 the development version from GitHub (the commands under “Install the
@@ -201,6 +201,9 @@ To put several tables in one file, list them all:
 
 ``` r
 
+table1 <- apa.cor.table(data = attitude)
+table2 <- apa.d.table(iv = gender, dv = attractiveness, data = goggles)
+table3 <- apa.1way.table(iv = alcohol, dv = attractiveness, data = goggles)
 apa.save(filename = "AllTables.docx", table1, table2, table3)
 ```
 
@@ -239,10 +242,9 @@ apa.quarto.new(path = "my-paper")
 >     ERROR: Unable to read the extension 'apaquarto'.
 >
 > before any of your R code runs, and produces no file. **If you already
-> have a project**, run
-> [`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-> once in the project folder instead — it installs the same thing into a
-> folder you already have.
+> have a project**, run `apa.quarto.setup(path = ".")` once in the
+> project folder instead — it installs the same thing into a folder you
+> already have.
 >
 > What these functions install is **a copy of apaquarto tested with
 > apaTables** — apaquarto plus a few table fixes that are not yet in the
@@ -305,10 +307,9 @@ apa.quarto.new(path = "my-paper")
 >     ERROR: Unable to read the extension 'apaquarto'.
 >
 > before any of your R code runs, and produces no file. **If you already
-> have a project**, run
-> [`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-> once in the project folder instead — it installs the same thing into a
-> folder you already have.
+> have a project**, run `apa.quarto.setup(path = ".")` once in the
+> project folder instead — it installs the same thing into a folder you
+> already have.
 >
 > What these functions install is **a copy of apaquarto tested with
 > apaTables** — apaquarto plus a few table fixes that are not yet in the
@@ -365,6 +366,7 @@ In the settings block at the top of your document:
 and on the slide where you want the table:
 
     ```{r}
+    library(apaTables)
     my_table <- apa.cor.table(data = attitude)
     apa.quarto.revealjs(x = my_table)
     ```
@@ -414,10 +416,9 @@ apa.quarto.new(path = "my-paper")
 >     ERROR: Unable to read the extension 'apaquarto'.
 >
 > before any of your R code runs, and produces no file. **If you already
-> have a project**, run
-> [`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-> once in the project folder instead — it installs the same thing into a
-> folder you already have.
+> have a project**, run `apa.quarto.setup(path = ".")` once in the
+> project folder instead — it installs the same thing into a folder you
+> already have.
 >
 > What these functions install is **a copy of apaquarto tested with
 > apaTables** — apaquarto plus a few table fixes that are not yet in the
@@ -518,6 +519,7 @@ same formatting as a generated one:
 
 ``` r
 
+blk1 <- lm(sales ~ adverts, data = album)
 my_table <- apa.reg.table(blk1)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. *R*^2^ is the variance explained.")
@@ -553,6 +555,8 @@ ways shown above, and on every destination:
 
 ``` r
 
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
 my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. Δ*R*² is the change in variance explained.")
@@ -563,6 +567,8 @@ and the same thing as a settings line:
     ```{r}
     #| label: tbl-blocks
     #| apa-note: "*N* = 200. Δ*R*² is the change in variance explained."
+    blkA <- lm(sales ~ adverts, data = album)
+    blkB <- lm(sales ~ adverts + airplay + attract, data = album)
     my_table <- apa.reg.table(blkA, blkB)
     apa.quarto.pdf(x = my_table)
     ```
@@ -575,6 +581,9 @@ string, and the settings line reads it too, as long as the value is in
 
 ``` r
 
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
+my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. \u0394*R*\u00b2 is the change in variance explained.")
 ```
@@ -582,6 +591,8 @@ apa.quarto.pdf(x = my_table,
     ```{r}
     #| label: tbl-blocks
     #| apa-note: "*N* = 200. \u0394*R*\u00b2 is the change in variance explained."
+    blkA <- lm(sales ~ adverts, data = album)
+    blkB <- lm(sales ~ adverts + airplay + attract, data = album)
     my_table <- apa.reg.table(blkA, blkB)
     apa.quarto.pdf(x = my_table)
     ```
@@ -802,7 +813,7 @@ every column is kept.
   [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
   still makes the standard regression table.
 
-- **Upgrading from 2.0.8**: the [migration
+- **Upgrading from 2.0.x**: the [migration
   guide](https://dstanley4.github.io/apaTables/articles/migrating-to-4.0.html)
   lists what to change – Word files are now `.docx`, tables are numbered
   1 by default, a table now prints sideways only when it needs to,

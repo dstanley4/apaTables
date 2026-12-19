@@ -1,8 +1,10 @@
 # Print an apa_table_spec to the console
 
 Renders a render-agnostic table spec as plain text: "Table N" (when a
-number is set), the flattened title, a fixed-width body (multi-line
-cells stacked on continuation rows), then notes prefixed with "Note. ".
+number is set), the flattened title, the spanners above the column
+labels, a fixed-width body (multi-line cells stacked on continuation
+rows) with each row group's label before its rows, then the notes, the
+first prefixed with "Note. ".
 
 ## Usage
 
@@ -57,5 +59,5 @@ print(spec)
 #>                                     p = .413     p = .233     p = .063     p = .003    p < .001     p = .129
 #> 
 #> Note. N = number of cases. M = mean. SD = standard deviation. Values in square brackets indicate the 95% confidence interval.
-#> Note. * indicates p < .05. ** indicates p < .01.
+#> * indicates p < .05. ** indicates p < .01.
 ```

@@ -2,13 +2,30 @@
 
 ## apaTables 4.0.0
 
-This release follows **2.0.8**, the previous version on CRAN, so
-everything below describes what changed for someone upgrading from that
-version. Versions 3.0.0 and 3.0.1 existed on GitHub only and were never
-released.
+This release follows **2.0.x** – 2.0.8 and 2.0.9, the previous versions
+on CRAN – so everything below describes what changed for someone
+upgrading from either. 2.0.9 differs from 2.0.8 only in how confidence
+intervals are calculated. Versions 3.0.0 and 3.0.1 existed on GitHub
+only and were never released.
 
 ### apaquarto / Quarto support
 
+- In an R Markdown document (knitted with the Knit button or
+  [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html),
+  not Quarto), a table – left as the last line of a chunk, or passed to
+  [`apa.quarto.pdf()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.pdf.md)
+  and the other entry points – prints as a formatted table with the
+  number in bold and the title in italics above it and the note,
+  including the significance key, below it. Tables are numbered as
+  [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
+  numbers the tables in one file: a number given with `table.number` is
+  kept, and a table left at the default takes the next number, so a
+  report’s tables read Table 1, Table 2, Table 3. 2.0.x printed all of
+  these as console text, each with the number the table was built with.
+  In a Word document the table is laid out the way
+  [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
+  lays it out (12 point, set smaller only when it is wider than the
+  page); in a PDF the LaTeX packages the table needs are loaded.
 - apaTables now ships a patched copy of the
   [apaquarto](https://wjschne.github.io/apaquarto/) Quarto extension and
   can install it for you, rather than asking you to run the Quarto
@@ -23,8 +40,7 @@ released.
   `quarto update extension wjschne/apaquarto` in one of these projects
   silently reverts the extension to the stock, unpatched copy – while
   reporting `[No Change]` – undoing the fixes; running
-  [`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
-  again puts the tested copy back.
+  `apa.quarto.setup(path = ".")` again puts the tested copy back.
 - In an apaquarto PDF, a document containing tables written as plain
   markdown now numbers every table 1, 2, 3, … and its cross-references
   match. With the stock extension under Quarto 1.9, each markdown table
@@ -152,7 +168,7 @@ released.
 ### File output
 
 - Table numbers are now real by default. `table.number` defaults to `1`,
-  so a table built without one is Table 1; version 2.0.8 defaulted to
+  so a table built without one is Table 1; version 2.0.x defaulted to
   `NA`, which showed no number at the console and wrote “Table XX” in
   the file. Setting `table.number = 0` – or `NA`, or `NULL` – now means
   the table carries no number at all: none is shown at the console or
@@ -169,7 +185,7 @@ released.
   writes one or more tables to a Microsoft Word `.docx` or an `.html`
   file (chosen by file extension) via flextable/officer. A table
   function’s `filename =` argument writes the same files: the
-  hand-rolled RTF engine of 2.0.8 has been retired, so a `.doc`/`.rtf`
+  hand-rolled RTF engine of 2.0.x has been retired, so a `.doc`/`.rtf`
   filename is written as `.docx`, and any other ending stops with an
   error.
   [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
@@ -180,7 +196,7 @@ released.
 - **Every** table function now takes a `landscape` argument, and it is a
   three-way setting rather than an on/off switch: `TRUE` forces a
   rotated page, `FALSE` forbids one, and the default – `NA` – measures
-  the table and decides. **This changes existing behavior**: in 2.0.8
+  the table and decides. **This changes existing behavior**: in 2.0.x
   [`apa.cor.table()`](https://dstanley4.github.io/apaTables/reference/apa.cor.table.md),
   [`apa.d.table()`](https://dstanley4.github.io/apaTables/reference/apa.d.table.md)
   and
@@ -245,10 +261,10 @@ released.
   replace them.
 
 - Correlation tables print each correlation’s *p* value on a line below
-  its confidence interval (`show.pvalue = FALSE` gives the 2.0.8
-  layout), and gain an *N* column. When the data have missing values,
-  the note also gives the range of the number of cases behind each
-  correlation (pairwise deletion).
+  its confidence interval (`show.pvalue = FALSE` leaves those lines out,
+  as 2.0.x did), and gain an *N* column. When the data have missing
+  values, the note also gives the range of the number of cases behind
+  each correlation (pairwise deletion).
 
 - d-value and one-way tables gain an *n* column: the number of cases in
   each group.
@@ -258,7 +274,7 @@ released.
   [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md)
   and `prop.var.conf.level` in
   [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
-  must be `.90` or `.95` (2.0.8 silently used `.90` and `.95`,
+  must be `.90` or `.95` (2.0.x silently used `.90` and `.95`,
   respectively, in place of any other value); `landscape` must be
   `TRUE`, `FALSE` or `NA`; and `table.number` must be a whole number, 0
   or more.
@@ -269,7 +285,7 @@ released.
   stop with a message for a model with an offset (an
   [`offset()`](https://rdrr.io/r/stats/offset.html) term, or the
   `offset` argument of [`lm()`](https://rdrr.io/r/stats/lm.html)).
-  2.0.8’s
+  2.0.x’s
   [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
   printed the offset as a predictor row with no estimate, and R-squared
   is then not the usual proportion of variance explained;
@@ -278,29 +294,56 @@ released.
 
 - The object a table function returns uses the same field names for
   every table type: `table_number`, `table_title`, `table_body` and
-  `table_note`. In 2.0.8, correlation, d-value, one-way and two-way
+  `table_note`. In 2.0.x, correlation, d-value, one-way and two-way
   tables used `table.number`, `table.title`, `table.body` and
-  `table.note` and the class `apa.table`; the class is now `apa_table`
-  throughout. A regression table’s `sr2` and `sr2_95%_CI` columns are
-  now `Unique_R2` and `Unique_95%_CI`. Titles and notes are generated in
-  APA title case.
+  `table.note`. Those names still work but are deprecated: each gives a
+  warning the first time it is used in an R session (or in a rendered
+  document). The class is now `apa_table` throughout (it was `apa.table`
+  for those four tables). Titles and notes are generated in APA title
+  case.
+
+  ``` r
+
+  my_table <- apa.cor.table(data = attitude)
+  my_table$table.body   # 2.0.x name: works, with a deprecation warning
+  my_table$table_body   # 4.0 name
+  ```
+
+- A regression table keeps the 2.0.x column names `sr2`, `sr2_95%_CI`
+  (or `sr2_90%_CI`) and, with several blocks, `Difference`; the `sr2`
+  values carry no significance stars, as in 2.0.x, and the column
+  heading is sr2 (italic *sr*, superscript 2). The note defines sr2 as
+  the semipartial correlation squared (the unique R-squared for that
+  predictor) and says that a significant *b* indicates that beta and sr2
+  are also significant. (The unreleased 3.0 versions named these columns
+  `Unique_R2`, `Unique_95%_CI` and `Delta_Fit` and starred the values.)
+  In a table with several blocks, each block now starts with a “Model
+  1”, “Model 2”, … row, so the predictor rows sit lower than in 2.0.x;
+  find a row by the predictor name rather than its number, which works
+  in every version:
+
+  ``` r
+
+  body <- my_table$table_body
+  body$sr2[max(which(body$Predictor == "airplay"))]
+  ```
 
 - A regression table labels each predictor row with the term as
   [`summary()`](https://rdrr.io/r/base/summary.html) prints it, with
   three changes: a product such as `I(wt * qsec)` reads `wt x qsec`
-  (2.0.8 printed `I(wt * qsec)`), a term such as `I(wt^2)` loses the
+  (2.0.x printed `I(wt * qsec)`), a term such as `I(wt^2)` loses the
   wrapper (`wt^2`), and names have no backticks. A factor level prints
   as R gives it (`agegrp26-35`).
 
-- Dependencies have changed. R 4.1.0 or later is required (2.0.8 needed
+- Dependencies have changed. R 4.1.0 or later is required (2.0.x needed
   R 3.1.2). `boot`, `tibble` and `methods` are no longer imported
   (`boot` and `tibble` are unused). `flextable` and `officer` are new
   imports, used by
   [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md)
-  to write the Word and HTML files, and `knitr`, which 2.0.8 suggested,
-  is now imported. `MBESS` stays a required import, as in 2.0.8: it
-  computes the confidence intervals for d values, R-squared and partial
-  eta-squared, so every installation of apaTables prints them.
+  to write the Word and HTML files, and `knitr`, which 2.0.x suggested,
+  is now imported. `MBESS`, which 2.0.8 imported, is not needed: as in
+  2.0.9, the confidence intervals for d values, R-squared and partial
+  eta-squared are calculated within apaTables (see Bug fixes).
 
 - On a Mac without XQuartz, some builds of `gdtools` (a package
   `flextable` needs) cannot load – Posit Package Manager’s can fail this
@@ -312,6 +355,56 @@ released.
 
 ### Bug fixes
 
+- `apa.afex.table(correction = "none")` on a within-subjects or mixed
+  design: the note of a saved or rendered table now says the *p*-values
+  are based on assumed sphericity, as the console note does.
+- A file name the builders cannot write (`filename = "Table1.pdf"`, an
+  unknown extension, no extension, or `.html` without pandoc) now stops
+  before the statistics are computed, rather than after, which lost the
+  table.
+- [`apa.2way.table()`](https://dstanley4.github.io/apaTables/reference/apa.2way.table.md)
+  with only one group in a factor (after
+  [`subset()`](https://rdrr.io/r/base/subset.html), say) stops with a
+  message naming the factor, instead of an R error.
+- In a Quarto document,
+  [`apa.quarto.setup()`](https://dstanley4.github.io/apaTables/reference/apa.quarto.setup.md)
+  in the setup chunk no longer stops the render when the project’s
+  apaquarto extension needs an update it cannot make (a read-only file,
+  a linked folder): the draft shows a warning and the render uses the
+  copy already in the project.
+- `title = TRUE` or `note = TRUE` (the reveal.js switch) in a Word, PDF,
+  HTML or R Markdown document gives the generated title and note there,
+  instead of the word “TRUE”.
+- Word, HTML and slide tables: a group label or variable name that
+  starts like a list, quote or heading (`(1) Low`, `a) Control`,
+  `- none`, `> 65`, `# items`) prints as written; the start disappeared
+  into a Word list, which also indented the cell. A label in Chinese,
+  Japanese or Korean no longer merges a row into one cell.
+- A wide table in a plain `format: pdf` Quarto document or an R Markdown
+  PDF is shrunk to fit the upright page. It was set for a rotated page
+  that only the apaquarto formats make, so its last columns ran off the
+  page.
+- Quarto Word documents: a table is laid out for the page of the Word
+  reference document, not for PDF settings in the YAML
+  (`documentmode: jou`, `geometry:`, `a4paper:`), which no longer put
+  PDF warnings into a Word or HTML document or stop a table from
+  rotating. In a document listing several formats, each render reads the
+  settings of its own format. A document that names its own
+  `reference-doc:` gets that document’s page, upright. An explicit
+  `font.size` is laid out at the size Word prints, so a table that needs
+  the rotated page at that size gets it.
+- R Markdown Word reports: a table too wide for the page even in the
+  smallest type is replaced by a sentence saying so, instead of stopping
+  the knit with a message about
+  [`apa.save()`](https://dstanley4.github.io/apaTables/reference/apa.save.md).
+- Generated titles keep a lone capital letter from a variable name:
+  `vitamin_A` is “Vitamin A”, not “Vitamin a”.
+- [`apa.afex.table()`](https://dstanley4.github.io/apaTables/reference/apa.afex.table.md)
+  with `table.title = NA` or `NULL` gives the default title instead of
+  an R error.
+- One-way, two-way and d-value tables show a grouping variable read from
+  SPSS with `haven::read_sav()` by its value labels (Female, Male)
+  rather than its numeric codes.
 - [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md)
   now gives correct Type III main effects whatever contrasts the model
   was fitted with. Under R’s default treatment contrasts, a factor’s row
@@ -326,7 +419,8 @@ released.
   the data stored in the model object, so the table always describes the
   model you fitted, even if the data in your workspace has changed
   since. The (Intercept) row printed at the console now tests the grand
-  mean in every case.
+  mean in every case; a saved Word file, like a table in a Quarto
+  document, leaves the (Intercept) row out, where 2.0.x printed it.
 - `apa.aov.table(type = 2)` left the confidence interval for the first
   effect blank.
 - [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md)
@@ -350,7 +444,7 @@ released.
   that shows how to fit every block to the same rows, instead of an
   error from inside base R.
 - [`apa.d.table()`](https://dstanley4.github.io/apaTables/reference/apa.d.table.md)
-  reports a d-value for every pair of groups. 2.0.8 left the d-value and
+  reports a d-value for every pair of groups. 2.0.x left the d-value and
   the interval for it blank when Levene’s test (centered on the median)
   gave p \< .05, and the help page did not say a test made the decision.
   Every d-value now uses the pooled standard deviation, no test of equal
@@ -360,18 +454,18 @@ released.
 - [`apa.2way.table()`](https://dstanley4.github.io/apaTables/reference/apa.2way.table.md)
   leaves out a case with a missing value on either factor or on the
   dependent variable from the marginal means, as it already did from the
-  cells. 2.0.8 counted a case missing one factor in the marginal mean of
+  cells. 2.0.x counted a case missing one factor in the marginal mean of
   the other, so a marginal mean could differ from the cells beside it.
 - [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
-  leaves out the *r* column for a weighted model, as 2.0.8 already left
-  out beta. 2.0.8 printed the unweighted correlation there, beside the
+  leaves out the *r* column for a weighted model, as 2.0.x already left
+  out beta. 2.0.x printed the unweighted correlation there, beside the
   weighted *b*, semi-partial correlation squared and R-squared. A table
   for weighted models no longer stops with an R error when a later block
   adds a factor predictor or an interaction written `a * b` or `a:b`.
 - [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
   shows the beta and *r* columns when R writes a predictor name in
   backticks, as it does for a name with a space or a hyphen
-  (`` `pre-test` ``). 2.0.8 left both columns out of the whole table for
+  (`` `pre-test` ``). 2.0.x left both columns out of the whole table for
   such a name without saying why; in a table with several blocks, the
   note still defined them. The name now prints without the backticks. A
   variable with `*` or `:` in the name is no longer taken for a product
@@ -385,25 +479,53 @@ released.
 - [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
   shows an unordered categorical predictor with each level compared with
   the first level even when
-  `options(contrasts = c("contr.sum", "contr.poly"))` was set before the
-  model was fitted, as is common for an ANOVA. 2.0.8 used the
-  sum-to-zero coding that line sets: the rows read `factor(cyl)1`,
-  `factor(cyl)2`, and each b compared one group with the mean of the
-  group means, with nothing in the table to say so. In
-  `lm(mpg ~ factor(cyl) + wt, data = mtcars)`, 6 cylinders printed as
-  -0.81 (not significant) instead of -4.26 (*p* \< .01). Coding chosen
-  for one model is kept when it is dummy coding (such as `contr.SAS`);
-  other coding, such as effect coding, stops with a message.
+  `options(contrasts = c("contr.sum", "contr.poly"))` – or any other
+  session-wide contrasts line, such as the `contr.helmert` line in
+  2.0.x’s examples – was set before the model was fitted, as is common
+  for an ANOVA. 2.0.x used the sum-to-zero coding that line sets: the
+  rows read `factor(cyl)1`, `factor(cyl)2`, and each b compared one
+  group with the mean of the group means, with nothing in the table to
+  say so. In `lm(mpg ~ factor(cyl) + wt, data = mtcars)`, 6 cylinders
+  printed as -0.81 (not significant) instead of -4.26 (*p* \< .01).
+  Coding chosen for one model is kept when it is dummy coding (such as
+  `contr.SAS`); other coding, such as effect coding, stops with a
+  message.
 - [`apa.reg.table()`](https://dstanley4.github.io/apaTables/reference/apa.reg.table.md)
   stops with a message naming the fix when a model was fitted with
-  `lm(..., model = FALSE)` (2.0.8 stopped with “argument of length 0”):
+  `lm(..., model = FALSE)` (2.0.x stopped with “argument of length 0”):
   fit it again without `model = FALSE`.
   [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md)
-  accepts such a model, as 2.0.8 did, except for a Type III table whose
+  accepts such a model, as 2.0.x did, except for a Type III table whose
   factors need recoding to sum-to-zero contrasts, which needs the data
   stored in the model and says so.
 - A *p* value of exactly .01 is now marked with one significance star.
-  In 2.0.8 it was unmarked; one star was given only for .01 \< p \< .05.
+  In 2.0.x it was unmarked; one star was given only for .01 \< p \< .05.
+- A number exactly halfway between two printed values now rounds away
+  from zero, as it does by hand: the goggles two-way cell mean 60.625
+  prints as 60.63, not 60.62. Numbers were rounded from the value stored
+  in binary: a half that binary holds exactly (60.625) went to the even
+  digit, and any other half went whichever way its last bits fell, so
+  the goggles interaction sum of squares (1978.125) printed as 1978.13
+  or 1978.12 depending on the contrasts the model was fitted with. 2.0.x
+  rounded the same way. Numbers that are not exactly halfway print as
+  before.
+- The interval lines in a regression table’s fit columns read “95% CI
+  \[.59, .72\]”, in APA style. The R-squared line printed “95%
+  CI\[.59,.72\]” and the change-in-R-squared line “95% CI\[.00, .07\]”
+  (as in 2.0.x).
+- The regression note’s *N* and the degrees of freedom in ANOVA and afex
+  tables no longer print in scientific notation for very large data: a
+  regression on 1,000,001 cases printed “N = 1e+06”, and an error *df*
+  of 100,000 printed as 1e+05 (as in 2.0.x).
+- In
+  [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md)
+  and
+  [`apa.afex.table()`](https://dstanley4.github.io/apaTables/reference/apa.afex.table.md),
+  every *p* below .001 now prints as \<.001. A *p* from .0005 up to .001
+  printed as .001, because the test was made on the rounded value (2.0.x
+  did the same in
+  [`apa.aov.table()`](https://dstanley4.github.io/apaTables/reference/apa.aov.table.md));
+  the correlation table already printed it as *p* \< .001.
 - The confidence intervals for the semi-partial correlation squared of
   each predictor and for the change in R-squared are held to the range 0
   to 1. The asymptotic method used for them could print a negative lower
@@ -413,13 +535,24 @@ released.
   factor; in an unbalanced design these differ from the unweighted means
   a Type III test compares.
 - Building a d-value table no longer disables warnings for the rest of
-  the session.
-  [`MBESS::ci.smd()`](https://rdrr.io/pkg/MBESS/man/ci.smd.html) sets
-  `options(warn = -1)` and does not restore it, so after one
+  the session (fixed in 2.0.9 too). 2.0.8 got the d intervals from
+  `MBESS::ci.smd()`, which sets `options(warn = -1)` and does not
+  restore it, so after one
   [`apa.d.table()`](https://dstanley4.github.io/apaTables/reference/apa.d.table.md)
-  call every later warning – from any package – was discarded; inside a
-  Quarto render that included the apaTables too-wide-table warning.
-  apaTables now saves and restores the option around each call to MBESS.
+  call every later warning – from any package – was discarded.
+- The confidence intervals for d values, R-squared and partial
+  eta-squared are calculated within apaTables, with the same noncentral
+  t and noncentral F method as `MBESS` and the same code as apaTables
+  2.0.9. Compared with 2.0.8 (2.0.9 already has these fixes), the
+  printed intervals are unchanged except in these cases: a d interval is
+  now correct when the noncentrality parameter is beyond 37.62 (a very
+  large d, or a moderate d with thousands of cases per group), where a
+  limit could be off in the first or second decimal, and by more for a
+  very large d, and a caution was printed in the console; a d-value
+  table now works with more than 46,340 cases per group, where it
+  stopped with an error; and a d-value table for groups with no
+  variability in the scores stops with a message saying so, instead of
+  an error from inside `MBESS`.
 - Common input mistakes now stop with a message that says what to
   change, instead of an error from inside R: a `dv` that is not numeric;
   a group, or a cell of a two-way table, with fewer than two cases (the
@@ -436,7 +569,7 @@ released.
   one name. `filename = NULL` now means no file, as `NA` does.
 - A grouping variable with unused factor levels, as is common after
   [`subset()`](https://rdrr.io/r/base/subset.html), now gives a table:
-  the unused levels are left out. 2.0.8 stopped with an error.
+  the unused levels are left out. 2.0.x stopped with an error.
 - Printing a table returns the table invisibly, as
   [`print()`](https://rdrr.io/r/base/print.html) methods do, instead of
   `NULL`.
