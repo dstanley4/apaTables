@@ -221,7 +221,7 @@ apa_slide_char_width <- function(plan) {
   n <- plan$n_col
   w <- integer(n)
   bump <- function(j, cell)
-    w[j] <<- max(w[j], max(nchar(apa_md_plain_lines(cell))))
+    w[j] <<- max(w[j], max(apa_md_width(apa_md_plain_lines(cell))))
 
   # Walk EVERY header row, not only the last. A spanner label ("No alcohol
   # whatsoever") sits in a NON-final header row, and reading only
@@ -243,7 +243,7 @@ apa_slide_char_width <- function(plan) {
       if (span == 1L) {
         bump(at, cell$rt)
       } else {
-        need <- max(nchar(apa_md_plain_lines(cell$rt)))
+        need <- max(apa_md_width(apa_md_plain_lines(cell$rt)))
         to <- at + span - 1L
         have <- sum(w[at:to])
         if (need > have) w <- apa_md_widen_range(w, at, to, need - have)
@@ -341,9 +341,9 @@ apa_slide_size_wrap <- function(body, pt) {
 # Two rules are additions rather than ports, both found by reading a
 # rendered slide:
 #   vertical-align  -- th defaults to `baseline`, so when ONE label wraps to
-#                      two lines (`Unique R2` does, in both regression
-#                      tables) every single-line label floats at the top of
-#                      the row instead of sitting on the rule.
+#                      two lines (a long label in a narrow column) every
+#                      single-line label floats at the top of the row
+#                      instead of sitting on the rule.
 #   tabular-nums    -- apaquarto sets it; a deck does not.
 #
 # The ApaTableRule selector is what makes a spanner's cmidrule appear.
@@ -609,7 +609,10 @@ apa_slide_flatten_spanners <- function(plan) {
 #' means (\code{* indicates p < .05. ** indicates p < .01.}) lives in the
 #' note. Left at the
 #' default, a correlation table on a slide shows the stars with no
-#' explanation on the slide -- \code{note = TRUE} is the remedy:
+#' explanation on the slide -- \code{note = TRUE} is the remedy. If the same
+#' document is later rendered to Word, PDF or HTML, \code{TRUE} and
+#' \code{FALSE} both give the generated title and note there, as every table
+#' in those documents has:
 #'
 #' \preformatted{my_table <- apa.cor.table(data = attitude)
 #' apa.quarto.revealjs(x = my_table, note = TRUE)}

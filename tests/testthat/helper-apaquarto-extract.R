@@ -276,7 +276,7 @@ apa_acceptance_qmd <- function(placement, orientation, format,
     # rendered on a project someone has run `quarto add` in repairs itself
     # mid-render. What that repair can and cannot reach for the render already
     # under way is what the clobbered cell measures.
-    if (isTRUE(self_repair)) "apa.quarto.setup()\n" else "",
+    if (isTRUE(self_repair)) "apa.quarto.setup(path = \".\")\n" else "",
     "set.seed(20260731)\n",
     "acc_data <- function(n, marker) {\n",
     "  lv <- c(sprintf(\"Group%02d\", seq_len(n - 1L)), marker)\n",

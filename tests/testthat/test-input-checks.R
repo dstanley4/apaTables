@@ -243,3 +243,64 @@ test_that("a model with two dependent variables is named as such", {
                "apa.aov.table() needs a model with one dependent variable, but the model has more than one",
                fixed = TRUE)
 })
+
+test_that("Inf or -Inf in the data is named, not printed as Inf or NaN", {
+  d <- attitude[, 1:3]
+  d$logr <- log(d$rating - 40)
+  expect_error(apa.cor.table(data = d), "found infinite values (Inf or -Inf) in logr",
+               fixed = TRUE)
+  g <- goggles
+  g$attractiveness[1] <- Inf
+  expect_error(apa.1way.table(iv = alcohol, dv = attractiveness, data = g),
+               "apa.1way.table() found infinite values (Inf or -Inf) in attractiveness",
+               fixed = TRUE)
+  expect_error(apa.2way.table(iv1 = gender, iv2 = alcohol, dv = attractiveness, data = g),
+               "infinite values", fixed = TRUE)
+  expect_error(apa.d.table(iv = gender, dv = attractiveness, data = g),
+               "infinite values", fixed = TRUE)
+})
+
+test_that("apa.save() names a table object made by apaTables 2.0.x", {
+  old <- structure(list(table.body = data.frame(a = 1)), class = c("apa_table", "list"))
+  expect_error(apa.save(filename = withr::local_tempfile(fileext = ".docx"), old),
+               "made by an older version of apaTables", fixed = TRUE)
+})
+
+test_that("a haven_labelled grouping variable shows its value labels", {
+  g <- goggles
+  codes <- c(Female = 1, Male = 2)
+  g$sex <- structure(as.numeric(g$gender), labels = codes,
+                     class = c("haven_labelled", "vctrs_vctr", "double"))
+  d <- apa.d.table(iv = sex, dv = attractiveness, data = g)
+  expect_true(any(grepl("Female", d$table_body[, 1])))
+  expect_true(any(grepl("Male", d$table_body[, 1])))
+  one <- apa.1way.table(iv = sex, dv = attractiveness, data = g)
+  expect_identical(as.character(one$table_body[[1]][1:2]), c("Female", "Male"))
+  # a value with no label keeps its code
+  expect_identical(levels(apaTables:::apa_as_factor(
+    structure(c(1, 2, 3), labels = c(A = 1, B = 2), class = "haven_labelled"))),
+    c("A", "B", "3"))
+})
+
+test_that("a builder stops on a file name apa.save() cannot write, before computing", {
+  expect_error(apa.cor.table(data = attitude[, 1:3], filename = "Table1.pdf"),
+               "does not write PDF", fixed = TRUE)
+  expect_error(apa.reg.table(lm(rating ~ complaints, data = attitude), filename = "Table1.txt"),
+               "Unsupported file extension '.txt'", fixed = TRUE)
+  expect_error(apa.d.table(iv = gender, dv = attractiveness, data = goggles, filename = "Table1"),
+               "has no extension", fixed = TRUE)
+  local_mocked_bindings(apa_pandoc_available = function() FALSE)
+  expect_error(apa.1way.table(iv = alcohol, dv = attractiveness, data = goggles,
+                              filename = "Table1.html"),
+               "needs pandoc", fixed = TRUE)
+})
+
+test_that("a two-way table stops with a message when a factor has one group", {
+  g <- droplevels(subset(goggles, alcohol == "None"))
+  expect_error(apa.2way.table(iv1 = gender, iv2 = alcohol, dv = attractiveness, data = g),
+               "needs at least two groups in alcohol, but it has only one (None)", fixed = TRUE)
+  g2 <- droplevels(subset(goggles, gender == "Female"))
+  expect_error(apa.2way.table(iv1 = gender, iv2 = alcohol, dv = attractiveness, data = g2,
+                              show.conf.interval = TRUE),
+               "needs at least two groups in gender", fixed = TRUE)
+})

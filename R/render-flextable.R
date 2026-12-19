@@ -261,12 +261,12 @@ rt_to_paragraph <- function(rt) {
     for (k in seq_along(rt)) {
       if (k > 1) parts <- c(parts, list(flextable::as_chunk("\n")))
       line <- rt[[k]]
-      runs <- if (is.character(line)) list(rt_run(line)) else unclass(line)
+      runs <- rt_runs(line)
       parts <- c(parts, lapply(runs, rt_run_to_chunk))
     }
     return(do.call(flextable::as_paragraph, parts))
   }
-  runs <- if (is.character(rt)) list(rt_run(rt)) else unclass(rt)
+  runs <- rt_runs(rt)
   do.call(flextable::as_paragraph, lapply(runs, rt_run_to_chunk))
 }
 

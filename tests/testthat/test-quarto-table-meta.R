@@ -181,6 +181,9 @@ test_that("apa.quarto.pdf() emits the meta div INSIDE the same asis_output as th
   # it; and a blank line must separate the raw LaTeX block from the div, or
   # pandoc swallows the ::: fence as part of the raw LaTeX block instead of
   # parsing it as a Div (measured at the post-quarto stage).
+  # A Quarto render: Quarto sets QUARTO_DOCUMENT_PATH (an R Markdown knit
+  # gets paragraphs instead of the div; test-rmarkdown-frame.R).
+  withr::local_envvar(QUARTO_DOCUMENT_PATH = tempdir())
   op <- options(knitr.in.progress = TRUE)
   old_fmt <- knitr::opts_knit$get("out.format")
   knitr::opts_knit$set(out.format = "latex")
@@ -208,6 +211,7 @@ test_that("apa.quarto.pdf() emits the meta div INSIDE the same asis_output as th
 })
 
 test_that("apa.quarto.pdf() with title/note args still parses as a Div under pandoc", {
+  withr::local_envvar(QUARTO_DOCUMENT_PATH = tempdir())  # a Quarto render
   op <- options(knitr.in.progress = TRUE)
   old_fmt <- knitr::opts_knit$get("out.format")
   knitr::opts_knit$set(out.format = "latex")
@@ -236,4 +240,14 @@ test_that("apa.quarto.html() off the LaTeX path honours title/note, with no flex
   txt <- as.character(out)
   expect_match(txt, "My Title", fixed = TRUE)
   expect_match(txt, "My note.", fixed = TRUE)
+})
+
+test_that("title = TRUE / note = TRUE outside a deck give the generated text, not 'TRUE'", {
+  x <- apa.cor.table(data = attitude[, 1:3])
+  div <- apaTables:::apa_meta_div_for(x, title = TRUE, note = TRUE)
+  expect_false(grepl("'TRUE'", div, fixed = TRUE))
+  expect_identical(div, apaTables:::apa_meta_div_for(x))
+  expect_identical(apaTables:::apa_meta_div_for(x, title = FALSE, note = FALSE),
+                   apaTables:::apa_meta_div_for(x))
+  expect_error(apaTables:::apa_meta_div_for(x, note = NA), "must be TRUE, FALSE")
 })

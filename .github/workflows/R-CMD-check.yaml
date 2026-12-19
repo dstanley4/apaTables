@@ -4,10 +4,19 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  # Started by hand (Actions tab, R-CMD-check.yaml, Run workflow), the
+  # check runs on macOS too.
+  workflow_dispatch:
 
 name: R-CMD-check.yaml
 
 permissions: read-all
+
+# A newer push to the same branch cancels a run it supersedes. A run
+# started by hand has a group of its own, so a push never cancels it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   R-CMD-check:
@@ -18,11 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,  r: 'release'}
-          - {os: ubuntu-latest,  r: 'oldrel-1'}
+        # macOS only when the workflow is started by hand: macOS minutes
+        # cost about ten times Linux minutes.
+        config: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"os":"macos-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"}]' || '[{"os":"windows-latest","r":"release"},{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"}]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}

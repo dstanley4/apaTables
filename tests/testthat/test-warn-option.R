@@ -1,12 +1,10 @@
 library(apaTables)
 
-# MBESS::conf.limits.nct() executes options(warn = -1) in its own scope and
-# never restores it. apa.d.table() reaches it through MBESS::ci.smd(), so
-# before the guard was added a single d-value table left warnings disabled
-# for the rest of the session -- including apaTables' own warnings during a
-# Quarto render. Verified against MBESS 5.0.0: ci.smd() is the only entry
-# point we use that actually leaks (ci.R2()/conf.limits.ncf() do not), but
-# DESCRIPTION pins no MBESS version, so all three call sites are guarded.
+# apaTables 2.0.8 got its d intervals from MBESS::ci.smd(), which ran
+# options(warn = -1) and never restored it, so one d-value table left
+# warnings off for the rest of the session. The intervals are now
+# calculated within apaTables; these tests keep any table from turning
+# warnings off again.
 
 # Run `body` in a fresh R process against the same copy of apaTables this
 # test session is using, returning stdout + stderr as one string. A separate
@@ -68,12 +66,8 @@ test_that("apa.d.table leaves getOption('warn') unchanged", {
      expect_equal(getOption("warn"), 1)
 })
 
-# The two tests below are DEFENSIVE regression guards, not evidence of a bug:
-# with MBESS 5.0.0 these entry points never disturbed options(warn), so they
-# pass with or without the guards in R/apaRegressionTable.R and
-# R/etaSquaredCI.R. They exist to catch a future MBESS that routes ci.R2() or
-# conf.limits.ncf() through conf.limits.nct(), or a careless removal of the
-# guard alongside such a change.
+# The regression table and the partial eta-squared interval use the same
+# confidence-limit code as the d table.
 test_that("apa.reg.table leaves getOption('warn') unchanged", {
      old_warn <- getOption("warn")
      on.exit(options(warn = old_warn), add = TRUE)

@@ -203,7 +203,7 @@ rt_run_to_latex <- function(r) {
 #' @return a length-1 character string of LaTeX.
 #' @keywords internal
 rt_to_latex <- function(rt) {
-  runs <- if (is.character(rt)) list(rt_run(rt)) else unclass(rt)
+  runs <- rt_runs(rt)
   paste0(vapply(runs, rt_run_to_latex, character(1)), collapse = "")
 }
 

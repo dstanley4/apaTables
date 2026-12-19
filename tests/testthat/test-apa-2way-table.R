@@ -61,3 +61,14 @@ test_that("apa.2way.table table.body is not null", {
      expect_true(nrow(t1$table_body) > 0)
      expect_true(ncol(t1$table_body) > 0)
 })
+
+test_that("a cell whose scores are all the same prints, with or without intervals", {
+  g2 <- goggles
+  g2$attractiveness[g2$gender == "Female" & g2$alcohol == "None"] <- 60
+  plain <- apa.2way.table(iv1 = gender, iv2 = alcohol, dv = attractiveness,
+                          data = g2, show.marginal.means = TRUE)
+  expect_true(any(plain$table_body == "60.00"))
+  ci <- apa.2way.table(iv1 = gender, iv2 = alcohol, dv = attractiveness,
+                       data = g2, show.conf.interval = TRUE)
+  expect_true(any(unlist(ci$table_body) == "[60.00, 60.00]"))
+})

@@ -92,9 +92,10 @@ The mean and standard deviation for each cell use the cases in that cell
 with a value on \code{dv}; a case with a missing value on \code{dv},
 \code{iv1} or \code{iv2} is left out. With
 \code{show.conf.interval = TRUE}, the 95\% confidence interval for each
-cell mean is the one-sample \emph{t} interval from
-\code{\link[stats]{t.test}}, which uses only the scores in that cell,
-not a pooled error term.
+cell mean is the one-sample \emph{t} interval (the one
+\code{\link[stats]{t.test}} reports), which uses only the scores in that
+cell, not a pooled error term. A cell whose scores are all the same gets
+an interval of zero width, [\emph{M}, \emph{M}].
 
 \code{dv} must be numeric (a TRUE/FALSE \code{dv} gives proportions). A
 level of \code{iv1} or \code{iv2} that no row of \code{data} has (for
@@ -128,8 +129,10 @@ The title above each table and the note below it are written by
 apaTables from the table itself; on this route there is no way to
 supply your own wording at this time. Tables are set in 12 point, and a
 table too wide for an upright page gets a rotated (landscape) page
-rather than smaller type -- so a wide table coming out sideways
-is expected, not an error.
+rather than smaller type -- so a wide table coming out sideways is
+expected, not an error. Only a table too wide even for a rotated page is
+set smaller; below 6 point apa.save() warns, and a table that cannot fit
+at any size stops it, with no file written.
 }
 
 \section{Quarto documents}{
@@ -216,12 +219,14 @@ or are collected at the end of the manuscript. There is nothing to add to the ch
 YAML header. A table wider still -- wider than even a rotated page -- is
 printed smaller instead, as small as it has to be so
 that no column is cut off. If that takes the type below 6 points, a
-warning in the rendered draft says so and points to \code{\link{apa.save}}
-for a full-size Word version. A table too tall for the page needs nothing
+warning in the rendered draft says so; splitting the variables into two
+tables keeps the type readable. A table too tall for the page needs
+nothing
 either: it continues onto the next page by itself, with the column
 headings repeated at the top of each continuation and the note below the
-last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-sits alone on a page, always at full size.
+last piece. In \code{\link{apa.save}} files each table sits alone on a
+page in 12 point type, turned sideways when it is too wide; only a table
+too wide even for a rotated page is set smaller.
 
 To see this table (and every apaTables table type) in a complete
 working document, type

@@ -57,8 +57,7 @@
 #' deviation, with no small-sample correction applied. Each d-value is
 #' reported as an absolute value, so the direction of a difference is read
 #' from the means of the two groups; the table note says so. Each confidence
-#' interval is the exact noncentral t interval computed by
-#' \code{MBESS::ci.smd()}.
+#' interval is the exact noncentral t interval (Steiger & Fouladi, 1997).
 #'
 #' Every pair of groups gets a d-value, and every d-value uses the pooled
 #' standard deviation. No test of equal variances is run; compare the
@@ -97,8 +96,10 @@
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -182,12 +183,14 @@
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -227,6 +230,8 @@
 #'
 #' @references
 #' Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. John Wiley & Sons.
+#'
+#' Steiger, J. H., & Fouladi, R. T. (1997). Noncentrality interval estimation and the evaluation of statistical models. In L. L. Harlow, S. A. Mulaik, & J. H. Steiger (Eds.), What if there were no significance tests? (pp. 221-257). Lawrence Erlbaum.
 #' @examples
 #' library(apaTables)
 #'
@@ -263,14 +268,6 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
           message("The ability to suppress reporting of confidence intervals has been deprecated in this version.\nThe function argument show.conf.interval will be removed in a later version.")
      }
 
-     # MBESS::ci.smd() reaches MBESS::conf.limits.nct(), which runs
-     # options(warn = -1) in its own scope and never restores it. Verified
-     # against MBESS 5.0.0: this is the one MBESS entry point we use that
-     # really leaks, and it silences every warning for the rest of the
-     # session (or the rest of a Quarto render). Restore the caller's
-     # setting when this function exits, including on error.
-     old_warn_option <- getOption("warn")
-     on.exit(options(warn = old_warn_option), add = TRUE)
 
      if (is.na(filename)) {
           make_file_flag=FALSE
@@ -285,10 +282,10 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
      }
 
      iv_sub <- substitute(iv)
-     is_iv <- is.valid.name(iv_sub, data_col_names)
+     is_iv <- is.valid.name(iv_sub, data_col_names, fn = "apa.d.table", arg = "iv")
 
      dv_sub <- substitute(dv)
-     is_dv  <- is.valid.name(dv_sub, data_col_names)
+     is_dv  <- is.valid.name(dv_sub, data_col_names, fn = "apa.d.table", arg = "dv")
 
 
      if (is_dv==FALSE) {
@@ -300,7 +297,7 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
      }
      iv_name <- deparse(iv_sub)
      dv_name <- deparse(dv_sub)
-     iv <- as.factor(data[,iv_name])
+     iv <- apa_as_factor(data[,iv_name])
      dv <- data[,dv_name]
      dv <- apa_check_numeric_dv("apa.d.table", dv, dv_name)
      # levels with no cases (left over after subset(), say) are not groups
@@ -331,24 +328,18 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
                     group2_data <- na.omit(dv[group2_id])
                     group1_n <- length(group1_data)
                     group2_n <- length(group2_data)
-                    group1_mean <- sprintf("%1.2f",mean(group1_data))
-                    group1_sd <- sprintf("%1.2f",sd(group1_data))
+                    group1_mean <- apa_num(mean(group1_data), 2)
+                    group1_sd <- apa_num(sd(group1_data), 2)
 
                     output_row_descriptives[c_row,] <- c(as.character(group1_n),
                                                         group1_mean, group1_sd)
 
                     cur_d_value <- get_d_value(group1_data, group2_data)
 
-                    cur_d_ci <- MBESS::ci.smd(smd=cur_d_value, n.1=group1_n, n.2=group2_n)
-                    # ci.smd() leaves warn = -1 behind (see above); put it
-                    # back now so warnings raised later in this function
-                    # still show.
-                    options(warn = old_warn_option)
+                    cur_d_ci <- get_d_ci(d=cur_d_value, n1=group1_n, n2=group2_n)
 
-                    my_t_test_results <- t.test(x=group1_data, y=group2_data, alternative="two.sided", var.equal = TRUE)
-                    cur_t_p_value <- my_t_test_results$p.value
-
-                    d_string <- txt_d(cur_d_value, cur_t_p_value)
+                    # no significance test: the table shows d and its CI only
+                    d_string <- txt_d(cur_d_value, NA)
                     d.ci.string <- txt_d_ci(cur_d_ci)
                     output_d[c_row,c_col] <- d_string
                     output_d_ci[c_row,c_col]<-d.ci.string
@@ -359,8 +350,8 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
      }
      group1_id <- iv == iv_levels[1]
      group1_data <- na.omit(dv[group1_id])
-     group1_mean <- sprintf("%1.2f", mean(group1_data))
-     group1_sd   <- sprintf("%1.2f", sd(group1_data))
+     group1_mean <- apa_num(mean(group1_data), 2)
+     group1_sd   <- apa_num(sd(group1_data), 2)
      output_row_descriptives[1,] <- c(as.character(length(group1_data)),
                                       group1_mean, group1_sd)
      output_d_console <- output_d
@@ -405,8 +396,6 @@ apa.d.table <- function(iv, dv, data, filename=NA, table.number=1, show.conf.int
                             dvalue_title_names)
 
      #make table
-     row_with_colnames <- colnames(output_matrix_console)
-     df_temp <- data.frame(output_matrix_console, stringsAsFactors = FALSE)
      rownames(output_matrix_console) <- rep(" ", length((rownames(output_matrix_console))))
      table_body <- output_matrix_console
 
@@ -527,15 +516,15 @@ txt_d <- function(d_in, p_in) {
           star_str <-""
      #}
 
-     d_str <- sprintf("%1.2f%s",d_in, star_str)
+     d_str <- paste0(apa_num(d_in, 2), star_str)
      return(d_str)
 }
 
 
 txt_d_ci <- function(cur_ci) {
-     my_low_lim  <- cur_ci$Lower.Conf.Limit.smd
-     my_up_lim   <- cur_ci$Upper.Conf.Limit.smd
-     ci_str <- sprintf("[%1.2f, %1.2f]",my_low_lim,my_up_lim)
+     my_low_lim  <- cur_ci$LL
+     my_up_lim   <- cur_ci$UL
+     ci_str <- sprintf("[%s, %s]", apa_num(my_low_lim, 2), apa_num(my_up_lim, 2))
      return(ci_str)
 }
 

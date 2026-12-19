@@ -173,11 +173,13 @@ test_that("the Word destination is charged for its fixed cell padding", {
   expect_true(sW$fits)
 })
 
-test_that("going below 6 pt warns in ONE sentence naming apa.save", {
+test_that("going below 6 pt warns in ONE sentence that suggests splitting", {
   # The branch that shrinks and FITS. It is reachable only because there is
   # no 5 pt clamp -- with one, a table needing less is clipped rather than
   # set smaller.
-  expect_warning(apa_layout_decide(shrink_plan), "apa\\.save")
+  # apa.save() is not offered: its Word file would be set smaller too.
+  expect_warning(apa_layout_decide(shrink_plan), "split the variables into two tables",
+                 fixed = TRUE)
   w <- tryCatch(apa_layout_decide(shrink_plan),
                 warning = function(w) conditionMessage(w))
   # A warning string containing a newline is TRUNCATED off the page edge in a
@@ -394,6 +396,7 @@ test_that("a chunk that ASKS for a rotated page it cannot have says so", {
   withr::local_options(knitr.in.progress = TRUE)
   local_mocked_bindings(
     apa_chunk_landscape = function() TRUE,
+    apa_latex_rotation_available = function() TRUE,
     apa_landscape_executable = function() FALSE)
   expect_warning(apa_quarto_latex_block(apa.cor.table(attitude)),
                  "tbl-")

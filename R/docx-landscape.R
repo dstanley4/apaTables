@@ -75,17 +75,17 @@ apa_docx_xml_attr <- function(xml, name) {
 apa_docx_sectpr_from_file <- function(path) {
   if (!nzchar(path) || !file.exists(path)) return(NULL)
 
-  d <- tempfile()
-  dir.create(d)
-  on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  ok <- tryCatch({
-    utils::unzip(path, files = "word/document.xml", exdir = d)
-    TRUE
-  }, error = function(e) FALSE, warning = function(w) FALSE)
-  docxml <- file.path(d, "word", "document.xml")
-  if (!isTRUE(ok) || !file.exists(docxml)) return(NULL)
+  # Read word/document.xml straight out of the zip: nothing is written to
+  # disk, so nothing has to be deleted afterwards (apaTables never deletes a
+  # file itself). A file that is not a zip, or has no word/document.xml,
+  # fails to open and gives NULL.
+  con <- unz(path, "word/document.xml")
+  on.exit(close(con), add = TRUE)
+  x <- tryCatch(readLines(con, warn = FALSE),
+                error = function(e) NULL, warning = function(w) NULL)
+  if (is.null(x)) return(NULL)
 
-  x <- paste(readLines(docxml, warn = FALSE), collapse = "")
+  x <- paste(x, collapse = "")
   # The LAST <w:sectPr> in the file is the document's default (trailing,
   # unwrapped-in-a-paragraph) section -- the one every ordinary page uses.
   sects <- regmatches(x, gregexpr("<w:sectPr\\b.*?</w:sectPr>", x, perl = TRUE))[[1]]
@@ -178,7 +178,8 @@ apa_warn_no_docx_geometry <- function(ref = apa_docx_reference_path()) {
     paste0("the apaquarto reference document this project is using, ",
            ref$path, ", so it has been kept upright instead of guessing a ",
            "page size that might not match this document; every column is ",
-           "still present -- run apa.quarto.setup() to restore that file ",
+           "still present -- run ", apa_setup_call(dirname(ref$path)),
+           " to restore that file ",
            "from the copy apaTables ships.")
   } else {
     paste0("the apaquarto.docx bundled with apaTables, ", ref$path,
@@ -189,4 +190,39 @@ apa_warn_no_docx_geometry <- function(ref = apa_docx_reference_path()) {
   apa_warn_once("docx-landscape-geometry", paste0(
     "This table was going to be placed on a rotated (landscape) page, but ",
     "apaTables could not read the real page size out of ", where))
+}
+
+# The page a Word table is laid out for: the text block of the reference
+# document the render uses, in inches, upright and turned. A document whose
+# YAML names its own reference document (reference-doc:, at the top level
+# or under the Word format) is `custom`: its page is read from that file,
+# found as written or beside the document. When no page can be read, the
+# standard manuscript page (6.5 by 9 in) stands, which is what
+# apaquarto.docx gives.
+apa_docx_page <- function(meta = apa_render_metadata()) {
+  ref <- apa_yaml_setting(meta, "reference-doc")
+  ref <- if (is.null(ref)) NA_character_ else as.character(ref)[1]
+  custom <- !is.na(ref) && nzchar(ref) && !identical(basename(ref), "apaquarto.docx")
+  sect <- if (custom) {
+    doc_dir <- Sys.getenv("QUARTO_DOCUMENT_PATH")
+    cands <- c(ref, if (nzchar(doc_dir)) file.path(doc_dir, ref))
+    found <- cands[file.exists(cands)]
+    if (length(found)) apa_docx_sectpr_from_file(found[1]) else NULL
+  } else {
+    apa_docx_reference_sectpr()
+  }
+  g <- if (is.null(sect)) {
+    APA_DEFAULT_GEOMETRY
+  } else {
+    c(width = (sect$width - sect$margin_left - sect$margin_right -
+                 sect$margin_gutter) / 1440,
+      height = (sect$height - sect$margin_top - sect$margin_bottom) / 1440)
+  }
+  cfg <- if (custom) "docx-own-reference" else "docx-reference"
+  list(custom = custom,
+       geom = list(width = unname(g[["width"]]), height = unname(g[["height"]]),
+                   config = cfg, unknown = NULL),
+       geom_landscape = list(width = unname(g[["height"]]),
+                             height = unname(g[["width"]]),
+                             config = cfg, unknown = NULL))
 }

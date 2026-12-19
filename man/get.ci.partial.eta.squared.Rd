@@ -27,10 +27,12 @@ effect in a fixed-effects ANOVA. \code{\link{apa.aov.table}} uses it for
 the intervals in the ANOVA table.
 }
 \details{
-The interval is found for the noncentrality parameter (lambda) of the F
-distribution with \code{MBESS::conf.limits.ncf()}, and each limit is
-converted to partial eta-squared as lambda / (lambda + df1 + df2 + 1),
-the approach described by Smithson (2001) and Fidler and Thompson (2001).
+The limits are first found for the noncentrality parameter (lambda) of
+the F distribution: each is the value of lambda at which the observed F
+sits at the required percentile of the noncentral F distribution. Each
+limit is then converted to partial eta-squared as
+lambda / (lambda + df1 + df2 + 1), the approach described by Smithson
+(2001) and Fidler and Thompson (2001).
 A lower limit that cannot be found is set to 0, and an upper limit to 1.
 }
 \examples{

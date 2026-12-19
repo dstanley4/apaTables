@@ -22,7 +22,7 @@ test_that("the scaffolded document records both versions and repairs itself", {
   expect_true(any(grepl(as.character(utils::packageVersion("apaTables")),
                         txt, fixed = TRUE)))
   expect_true(any(grepl(apa_bundled_version(), txt, fixed = TRUE)))
-  expect_true(any(grepl("apa.quarto.setup()", txt, fixed = TRUE)))
+  expect_true(any(grepl('apa.quarto.setup(path = ".")', txt, fixed = TRUE)))
   expect_false(any(grepl("@APATABLES_VERSION@", txt, fixed = TRUE)))
   # the sharing rule keeps BOTH cases, not a blanket instruction
   expect_true(any(grepl("whole folder", txt)))

@@ -318,3 +318,56 @@ test_that("the ladder is where journal mode gets said", {
                 warning = conditionMessage)
   expect_match(w, "documentmode: jou", fixed = TRUE)
 })
+
+test_that("a document listing several formats reads each format's own settings", {
+  meta <- list(format = list("apaquarto-docx" = list(documentmode = "man"),
+                             "apaquarto-pdf" = list(documentmode = "jou",
+                                                    a4paper = TRUE)))
+  withr::local_options(knitr.in.progress = TRUE)
+  local_mocked_bindings(apa_quarto_actual_format = function() "latex")
+  expect_identical(apa_rendering_format(meta), "apaquarto-pdf")
+  expect_identical(apa_yaml_setting(meta, "documentmode"), "jou")
+  local_mocked_bindings(apa_quarto_actual_format = function() "docx")
+  expect_identical(apa_rendering_format(meta), "apaquarto-docx")
+  expect_identical(apa_yaml_setting(meta, "documentmode"), "man")
+  expect_null(apa_yaml_setting(meta, "a4paper"))
+  # a plain pdf listed beside apaquarto-docx: the PDF render is not apaquarto
+  meta2 <- list(format = list("apaquarto-docx" = list(), "pdf" = list()))
+  local_mocked_bindings(apa_quarto_actual_format = function() "latex")
+  expect_identical(apa_rendering_format(meta2), "pdf")
+  expect_false(apa_rendering_apaquarto(meta2))
+  expect_false(apa_latex_rotation_available(meta2))
+  # outside a render: unchanged first-block behaviour
+  local_mocked_bindings(apa_quarto_actual_format = function() NA_character_)
+  expect_null(apa_rendering_format(meta))
+  expect_identical(apa_yaml_setting(meta, "documentmode"), "man")
+})
+
+test_that("a plain-PDF table is not priced for a rotated page nothing can make", {
+  # mtcars' 11 variables need the rotated page at 10 pt in apaquarto-pdf;
+  # in a plain `format: pdf` document nothing turns the page, so the table
+  # is shrunk to fit upright instead and no rotation is asked for.
+  withr::local_options(knitr.in.progress = TRUE)
+  fmt <- "pdf"
+  asked <- FALSE
+  local_mocked_bindings(
+    apa_render_metadata = function() list(format = fmt),
+    apa_quarto_actual_format = function() "latex",
+    apa_quarto_rendering = function() TRUE,
+    apa_chunk_label = function() "tbl-wide",
+    apa_chunk_landscape = function() NA,
+    apa_request_landscape = function() { asked <<- TRUE; invisible(TRUE) })
+  size_of <- function(out) as.numeric(sub(".*\\\\fontsize\\{([0-9.]+).*", "\\1", out))
+  out <- apa_quarto_latex_block(apa.cor.table(mtcars))
+  expect_false(asked)
+  expect_lt(size_of(out), 10)
+  fmt <- "apaquarto-pdf"
+  out <- apa_quarto_latex_block(apa.cor.table(mtcars))
+  expect_true(asked)
+  expect_equal(size_of(out), 10)
+  # asked for by hand in a plain PDF: said once, with the reason
+  fmt <- "pdf"
+  local_mocked_bindings(apa_chunk_landscape = function() TRUE)
+  expect_warning(apa_quarto_latex_block(apa.cor.table(mtcars)),
+                 "only the apaquarto formats can turn a page")
+})

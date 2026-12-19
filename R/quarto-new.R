@@ -83,7 +83,7 @@
 #'
 #' Sending a coauthor or reviewer the whole project folder carries
 #' \code{_extensions/} with it, so they do nothing extra. Sending only the
-#' \code{.qmd} file does not: they must run \code{apa.quarto.setup()} in
+#' \code{.qmd} file does not: they must run \code{apa.quarto.setup(path = ".")} in
 #' that folder themselves before rendering, because with the extension
 #' folder absent, Quarto fails before any R code runs.
 #'
@@ -138,7 +138,7 @@ apa.quarto.new <- function(path, filename = NULL, overwrite = FALSE) {
     stop("There is already a file called ", filename, " in ", root,
          "; pass overwrite = TRUE to replace it.", call. = FALSE)
 
-  setup <- apa.quarto.setup(root)
+  setup <- apa.quarto.setup(path = root)
 
   tpl <- system.file("templates", "apaquarto-new.qmd", package = "apaTables")
   if (!nzchar(tpl) || !file.exists(tpl))

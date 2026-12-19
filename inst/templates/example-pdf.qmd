@@ -32,11 +32,11 @@ Sharing this document:
   * Send the whole folder. The _extensions folder travels with it and
     there is nothing for the person receiving it to do.
   * Send only this .qmd. The person receiving it puts it in a
-    folder and runs apa.quarto.setup() in R once, before rendering.
+    folder and runs apa.quarto.setup(path = ".") in R once, before rendering.
 
 Do not run "quarto add" or "quarto update" in this folder: both replace
 the extension with the standard one, which brings back bugs in table
-numbering. If that happens, run apa.quarto.setup() to put it back.
+numbering. If that happens, run apa.quarto.setup(path = ".") to put it back.
 
 BEFORE RENDERING: the repeated-measures page near the end of this document
 needs two packages that are not installed with apaTables -- afex, which runs
@@ -204,7 +204,7 @@ single-model one -- **and adding more predictors does not widen a regression
 table at all, because predictors are rows.** If you want to see a regression
 table on a rotated page, the blocks form is the one that gets there.
 
-The table for this section is on the next page, and that page is rotated. The table is about 7.1 inches wide; an upright (portrait) page gives a table 6.5 inches. So when this document was rendered, apaTables measured the table, found it would not stand upright, and asked apaquarto for a rotated page. The table is at full size on that page; no column is cut off and nothing is shrunk. There is nothing in the `.qmd` source file of this document that asks for the rotation. The code chunk below is an ordinary code chunk, and the settings block at the top of the source file says nothing about page orientation. A rotated page cannot also carry this upright paragraph, which is why the table moved to a separate page.
+The table for this section is on the next page, and that page is rotated. The table is about 6.7 inches wide; an upright (portrait) page gives a table 6.5 inches. So when this document was rendered, apaTables measured the table, found it would not stand upright, and asked apaquarto for a rotated page. The table is at full size on that page; no column is cut off and nothing is shrunk. There is nothing in the `.qmd` source file of this document that asks for the rotation. The code chunk below is an ordinary code chunk, and the settings block at the top of the source file says nothing about page orientation. A rotated page cannot also carry this upright paragraph, which is why the table moved to a separate page.
 
 ```{r}
 #| label: tbl-regblocks

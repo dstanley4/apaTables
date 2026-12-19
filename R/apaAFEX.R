@@ -13,9 +13,11 @@ afex_col_label <- function(name) {
 }
 
 # afex table note as richtext (no "Note." prefix). The Epsilon sentence appears
-# only when an Epsilon column is present (within-subjects + GG/HF correction).
+# only when an Epsilon column is present (within-subjects + GG/HF correction);
+# a within-subjects table with no correction says the p-values assume
+# sphericity instead, as the console note does.
 # correction: "GG" | "HF" | "none" \u2014 controls the multiplier name in the Epsilon sentence.
-afex_spec_note <- function(has_epsilon, correction = "GG") {
+afex_spec_note <- function(has_epsilon, correction = "GG", has_within = FALSE) {
   runs <- list(
     rt_run("df", italic = TRUE), rt_run("Num", script = "sub"),
     rt_run(" = degrees of freedom numerator. "),
@@ -33,6 +35,10 @@ afex_spec_note <- function(has_epsilon, correction = "GG") {
                     " multiplier for degrees of freedom, ")),
       rt_run("p", italic = TRUE),
       rt_run("-values and degrees of freedom in the table incorporate this correction. ")))
+  } else if (isTRUE(has_within) && identical(correction, "none")) {
+    runs <- c(runs, list(
+      rt_run("p", italic = TRUE),
+      rt_run("-values based on assumed sphericity. ")))
   }
   runs <- c(runs, list(
     rt_run("MSE", italic = TRUE), rt_run(" = mean square error. "),
@@ -43,7 +49,8 @@ afex_spec_note <- function(has_epsilon, correction = "GG") {
 
 # Build an apa_table_spec from the afex builder's latex.body (variable layout).
 # correction: "GG" | "HF" | "none" -- passed through to afex_spec_note for the Epsilon sentence.
-afex_build_spec <- function(latex_body, table_title, table_number, landscape, correction = "GG") {
+afex_build_spec <- function(latex_body, table_title, table_number, landscape, correction = "GG",
+                            has_within = FALSE) {
   cols  <- names(latex_body)
   n_row <- nrow(latex_body)
   spec  <- apa_spec_start(n_row)
@@ -52,7 +59,8 @@ afex_build_spec <- function(latex_body, table_title, table_number, landscape, co
     spec <- apa_col(spec, label = afex_col_label(nm), align = al,
                     values = as.list(as.character(latex_body[[nm]])))
   }
-  spec <- apa_note(spec, afex_spec_note(has_epsilon = "Epsilon" %in% cols, correction = correction))
+  spec <- apa_note(spec, afex_spec_note(has_epsilon = "Epsilon" %in% cols, correction = correction,
+                                        has_within = has_within))
   num <- apa_table_number_value(table_number)
   apa_spec_finish(spec, title = trimws(table_title), number = num, landscape = landscape,
                   meta = list(table.type = "afex"))
@@ -157,8 +165,10 @@ afex_build_spec <- function(latex_body, table_title, table_number, landscape, co
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -257,12 +267,14 @@ afex_build_spec <- function(latex_body, table_title, table_number, landscape, co
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -431,8 +443,16 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
      has_within <- length(within_factors) > 0
      has_between <- length(between_factors) > 0
 
-     # Extract ANOVA table
-     anova_df <- as.data.frame(anova(afex_obj, correction = correction))
+     # Extract ANOVA table. anova() is called again here (to apply the
+     # chosen correction), and its own defaults would otherwise win: es =
+     # afex_options("es_aov") (a session set to "pes" returns no ges column)
+     # and observed = NULL (generalized eta-squared would treat a factor the
+     # user declared as observed, e.g. gender, as manipulated). So the
+     # effect size and the observed factors are passed explicitly, the
+     # observed ones read from the fitted object.
+     anova_df <- as.data.frame(anova(afex_obj, correction = correction,
+                                     es = "ges",
+                                     observed = attr(afex_obj$anova_table, "observed")))
 
      # Build internal data frame
      effect_names <- rownames(anova_df)
@@ -502,9 +522,10 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
      # Format table to strings
      table_out <- afex_table_to_string(df_internal, is_epsilon, has_within)
 
-     # Replace .000 p-values with <.001
+     # Any p below .001 prints as <.001. Testing the rounded text instead
+     # missed p from .0005 up to .001, which rounds to .001.
      p <- table_out$p
-     idp0 <- p == ".000"
+     idp0 <- !is.na(df_internal$pvalue) & df_internal$pvalue < .001
      p[idp0] <- "<.001"
      table_out$p <- p
 
@@ -516,9 +537,9 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
      table_out_names[table_out_names == "MS"] <- "MSE"
      names(table_out_txt) <- table_out_names
 
-     if (table_title == "") {
-          table_title <- sprintf("ANOVA Results\n")
-     }
+     # the same title as every other output: the default when none (or a
+     # blank one, NA or NULL) was given
+     table_title <- if (table_title_supplied) trimws(table.title) else "ANOVA Results\n"
      table_body <- table_out_txt
 
 
@@ -526,13 +547,15 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
      correction_text <- ""
      if (has_within) {
           if (correction == "GG") {
-               correction_text <- "Epsilon = Greenhouse-Geisser multiplier for degrees of freedom,"
+               correction_text <- "Epsilon = Greenhouse-Geisser multiplier for degrees of freedom, \np-values and degrees of freedom in the table incorporate this correction."
           } else if (correction == "HF") {
-               correction_text <- "Epsilon = Huynh-Feldt multiplier for degrees of freedom,"
+               correction_text <- "Epsilon = Huynh-Feldt multiplier for degrees of freedom, \np-values and degrees of freedom in the table incorporate this correction."
           } else {
+               # No correction: there is no correction for the df to
+               # incorporate, so that sentence is left out.
                correction_text <- "p-values based on assumed sphericity."
           }
-          table_note <- sprintf("Note. df_num = degrees of freedom numerator. df_den = degrees of freedom denominator. \n%s \np-values and degrees of freedom in the table incorporate this correction.\nMSE = mean square error. \nges = generalized eta-squared.\n", correction_text)
+          table_note <- sprintf("Note. df_num = degrees of freedom numerator. df_den = degrees of freedom denominator. \n%s\nMSE = mean square error. \nges = generalized eta-squared.\n", correction_text)
      } else {
           table_note <- sprintf("Note. df_num = degrees of freedom numerator. df_den = degrees of freedom denominator. \nMSE = mean square error. \nges = generalized eta-squared.\n")
      }
@@ -550,13 +573,13 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
      # Latex table note
      if (has_within) {
           if (correction == "GG") {
-               correction_text_latex <- "Epsilon = Greenhouse-Geisser multiplier for degrees of freedom,"
+               correction_text_latex <- "Epsilon = Greenhouse-Geisser multiplier for degrees of freedom, $p$-values and degrees of freedom in the table incorporate this correction."
           } else if (correction == "HF") {
-               correction_text_latex <- "Epsilon = Huynh-Feldt multiplier for degrees of freedom,"
+               correction_text_latex <- "Epsilon = Huynh-Feldt multiplier for degrees of freedom, $p$-values and degrees of freedom in the table incorporate this correction."
           } else {
                correction_text_latex <- "$p$-values based on assumed sphericity."
           }
-          table_note_latex <- sprintf("\\\\textit{Note}. $df_{Num}$ = degrees of freedom numerator. $df_{Den}$ = degrees of freedom denominator. %s $p$-values and degrees of freedom in the table incorporate this correction. $MSE$ = mean square error. $\\\\eta_{g}^2$ = generalized eta-squared.", correction_text_latex)
+          table_note_latex <- sprintf("\\\\textit{Note}. $df_{Num}$ = degrees of freedom numerator. $df_{Den}$ = degrees of freedom denominator. %s $MSE$ = mean square error. $\\\\eta_{g}^2$ = generalized eta-squared.", correction_text_latex)
      } else {
           table_note_latex <- sprintf("\\\\textit{Note}. $df_{Num}$ = degrees of freedom numerator. $df_{Den}$ = degrees of freedom denominator. $MSE$ = mean square error. $\\\\eta_{g}^2$ = generalized eta-squared.")
      }
@@ -575,7 +598,8 @@ apa.afex.table <- function(afex.output, correction = "GG", table.title = "", fil
        table_title  = tbl_console$latex.table.title,
        table_number = table.number,
        landscape    = tbl_console$landscape,
-       correction   = correction)
+       correction   = correction,
+       has_within   = has_within)
 
      tbl_console <- apa_set_table_number(tbl_console, table_number, table_number_explicit)
 
@@ -592,24 +616,24 @@ afex_table_to_string <- function(df_internal, is_epsilon, has_within) {
      Predictor <- df_internal$Predictor
      Predictor <- gsub(":", " x ", Predictor)
 
-     df_num     <- sprintf("%1.2f", df_internal$df_num)
-     df_den     <- sprintf("%1.2f", df_internal$df_den)
-     df_num_int <- sprintf("%g", df_internal$df_num)
-     df_den_int <- sprintf("%g", df_internal$df_den)
+     df_num     <- apa_num(df_internal$df_num, 2)
+     df_den     <- apa_num(df_internal$df_den, 2)
+     df_num_int <- sprintf("%.0f", df_internal$df_num)
+     df_den_int <- sprintf("%.0f", df_internal$df_den)
 
-     MSvalue <- sprintf("%1.2f", df_internal$MSvalue)
-     Fvalue  <- sprintf("%1.2f", df_internal$Fvalue)
+     MSvalue <- apa_num(df_internal$MSvalue, 2)
+     Fvalue  <- apa_num(df_internal$Fvalue, 2)
 
-     p   <- sprintf("%1.3f", df_internal$pvalue)
+     p   <- apa_num(df_internal$pvalue, 3)
      p   <- strip.leading.zero(p)
 
-     ges <- sprintf("%1.2f", df_internal$ges)
+     ges <- apa_num(df_internal$ges, 2)
      ges <- strip.leading.zero(ges)
 
      if (is_epsilon) {
           Epsilon <- ifelse(is.na(df_internal$Epsilon),
                             "",
-                            sprintf("%1.2f", df_internal$Epsilon))
+                            apa_num(df_internal$Epsilon, 2))
      }
 
      if (has_within) {

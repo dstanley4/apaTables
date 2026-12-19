@@ -751,15 +751,15 @@ test_that("a multi-block regression's R2, Delta R2 and their CIs survive into th
 
   # Block 1's Fit line and its CI.
   expect_true(grepl("R2 = .629", txt, fixed = TRUE))
-  expect_true(grepl("CI[.55,.69]", txt, fixed = TRUE))
+  expect_true(grepl("CI [.55, .69]", txt, fixed = TRUE))
   # Block 2's Fit line, its Delta Fit line (the Unicode delta character is
   # literal text in the markdown source -- R sources stay ASCII-clean, so it
   # is written as a \uXXXX escape here, never as a pasted glyph), and both
   # CIs.
   expect_true(grepl("R2 = .665", txt, fixed = TRUE))
   expect_true(grepl("\u0394R2 = .035", txt, fixed = TRUE))
-  expect_true(grepl("CI[.59,.72]", txt, fixed = TRUE))
-  expect_true(grepl("CI[.00, .07]", txt, fixed = TRUE))
+  expect_true(grepl("CI [.59, .72]", txt, fixed = TRUE))
+  expect_true(grepl("CI [.00, .07]", txt, fixed = TRUE))
   # The third block's own predictor row -- a coefficient a clip also loses,
   # alongside the Fit statistics.
   expect_true(grepl("attract", txt, fixed = TRUE))

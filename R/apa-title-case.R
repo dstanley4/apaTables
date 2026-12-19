@@ -39,7 +39,9 @@ apa_title_case <- function(x) {
     # the branch below. It does NOT protect GPA/SES/IQ/PTSD -- those never
     # collide with the minor-word list, so the later toupper(substr(w,1,1))
     # branch already leaves them alone with or without this guard.
-    if (grepl("^[A-Z]{2,}$", w)) next                       # acronym
+    # A lone capital letter is kept too: "vitamin_A" or "formA" is
+    # "Vitamin A", not "Vitamin a".
+    if (grepl("^[A-Z]+$", w)) next                          # acronym
     if (i > 1L && tolower(w) %in% APA_TITLE_LOWERCASE) {
       words[i] <- tolower(w)
       next

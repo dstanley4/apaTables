@@ -165,6 +165,7 @@ apa_check_filename <- function(filename) {
     stop("filename must be one file name, such as \"Table1.docx\", or NA for no file.",
          call. = FALSE)
   }
+  apa_check_save_extension(filename)
   filename
 }
 
@@ -193,7 +194,8 @@ apa_check_lm <- function(fn, x, which = "the model", allow_aov = TRUE) {
 
 # What an object is, for messages: "a data frame", "an object of class x".
 apa_describe_object <- function(x) {
-  if (inherits(x, "apa.table")) {
+  if (inherits(x, "apa.table") ||
+      (inherits(x, "apa_table") && is.null(.subset2(x, "spec")))) {
     return("a table made by an older version of apaTables (build it again with this version)")
   }
   if (is.data.frame(x)) return("a data frame")
@@ -248,7 +250,38 @@ apa_check_numeric_dv <- function(fn, dv, dv.name) {
     stop(sprintf("%s() needs a numeric dv, but %s is %s.", fn, dv.name,
                  apa_describe_values(dv)), call. = FALSE)
   }
+  apa_check_finite(fn, as.numeric(dv), dv.name)
   as.numeric(dv)
+}
+
+# Stop when a column holds Inf or -Inf (log(0), say): a mean or SD of it
+# prints as Inf or NaN, and a correlation test fails.
+apa_check_finite <- function(fn, x, name) {
+  if (any(is.infinite(x))) {
+    stop(sprintf(paste0("%s() found infinite values (Inf or -Inf) in %s, as log(0) gives, ",
+                        "for example; replace them with NA or leave those rows out."),
+                 fn, name), call. = FALSE)
+  }
+  invisible(x)
+}
+
+# A grouping variable as a factor. A haven_labelled column (from
+# haven::read_sav(), say) is turned into its value labels, as an SPSS user
+# expects, rather than the numeric codes as.factor() would give; a value
+# with no label keeps its code. Only the labels attribute is read, so haven
+# itself is not needed.
+apa_as_factor <- function(x) {
+  labels <- attr(x, "labels", exact = TRUE)
+  if (inherits(x, "haven_labelled") && length(labels)) {
+    vals <- unclass(x)
+    attributes(vals) <- NULL
+    lv <- sort(unique(c(unname(unclass(labels)), vals[!is.na(vals)])))
+    lab <- as.character(lv)
+    m <- match(lv, labels)
+    lab[!is.na(m)] <- names(labels)[m[!is.na(m)]]
+    return(factor(vals, levels = lv, labels = lab))
+  }
+  as.factor(x)
 }
 
 # A grouping variable as a factor without the levels no row of the data has

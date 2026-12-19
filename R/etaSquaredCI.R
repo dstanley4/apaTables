@@ -11,10 +11,12 @@
 #' @param conf.level Confidence level (0 to 1). For partial eta-squared a
 #'   confidence level of .90 is traditionally used rather than .95.
 #' @details
-#' The interval is found for the noncentrality parameter (lambda) of the F
-#' distribution with \code{MBESS::conf.limits.ncf()}, and each limit is
-#' converted to partial eta-squared as lambda / (lambda + df1 + df2 + 1),
-#' the approach described by Smithson (2001) and Fidler and Thompson (2001).
+#' The limits are first found for the noncentrality parameter (lambda) of
+#' the F distribution: each is the value of lambda at which the observed F
+#' sits at the required percentile of the noncentral F distribution. Each
+#' limit is then converted to partial eta-squared as
+#' lambda / (lambda + df1 + df2 + 1), the approach described by Smithson
+#' (2001) and Fidler and Thompson (2001).
 #' A lower limit that cannot be found is set to 0, and an upper limit to 1.
 #' @return A list with the lower (\code{LL}) and upper (\code{UL}) limits of
 #'   the interval.
@@ -47,21 +49,9 @@ get.ci.partial.eta.squared <- function(F.value, df1, df2, conf.level=.90) {
 
      conf_level <- conf.level
 
-     # Defensive: MBESS::conf.limits.nct() runs options(warn = -1) in its
-     # own scope and never restores it, which silences every warning for
-     # the rest of the session (or the rest of a Quarto render). As of
-     # MBESS 5.0.0 conf.limits.ncf() is a bisection over pf() that never
-     # calls nct() and leaves the option alone -- but DESCRIPTION pins no
-     # MBESS version and this is not part of MBESS's documented
-     # interface, so guard here too. Restore the caller's setting when
-     # this function exits, including on error, and again right after the
-     # call so later warnings here still show.
-     old_warn_option <- getOption("warn")
-     on.exit(options(warn = old_warn_option), add = TRUE)
-     F_limits <- MBESS::conf.limits.ncf(F=F_value, df.1=df1, df.2=df2, conf.level=conf_level)
-     options(warn = old_warn_option)
-     LL_lambda <- F_limits$Lower.Limit
-     UL_lambda <- F_limits$Upper.Limit
+     F_limits <- get_ncf_limits(F_value=F_value, df1=df1, df2=df2, conf_level=conf_level)
+     LL_lambda <- F_limits$LL
+     UL_lambda <- F_limits$UL
 
 
      LL_partial_eta2 <- get_partial_eta2_from_lambda(lambda=LL_lambda, df1=df1, df2=df2)

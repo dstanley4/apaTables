@@ -60,7 +60,7 @@ title and note come from that patched copy. Run this once in
 the project folder:
 
 ```r
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 It installs or repairs the extension, and does nothing at all if the project is
@@ -108,13 +108,13 @@ while printing `[No Change]`, which is why it is easy to miss. Put the tested
 copy back:
 
 ```r
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 **Did you send someone just the `.qmd` file?** The extension lives in an
 `_extensions` folder next to the document. Send the whole folder and there is
 nothing for the recipient to do; send only the file and they need to run
-`apa.quarto.setup()` once before rendering.
+`apa.quarto.setup(path = ".")` once before rendering.
 
 **Does your document cache the chunks** (`cache: true`)? Quarto then reuses the
 earlier output of a chunk instead of running it again. After you update apaTables,
@@ -190,7 +190,7 @@ apaTables table or one written in markdown -- continues onto the next page with
 every row, and the note prints under the last row. If rows are missing there,
 the copy of apaquarto in the project has probably been replaced by the standard one
 (running `quarto add` or `quarto update extension` does that). Run
-`apa.quarto.setup()` in the project to put the tested copy back, then
+`apa.quarto.setup(path = ".")` in the project to put the tested copy back, then
 render again.
 
 ## "In my PDF, a long word in a markdown table runs into the next column."
@@ -254,8 +254,8 @@ instead, which covers the same repeated-measures and mixed designs.
 
 ## "R says it cannot find `apa.cor.table()` when I render."
 
-Every code block in a Quarto document runs in a fresh R session that knows
-nothing about your console. Add `library(apaTables)` to a block near the top of
+A Quarto document runs in a fresh R session of its own, which knows nothing
+about your console. Add `library(apaTables)` to a block near the top of
 the document.
 
 ## "On my Mac, apaTables says XQuartz is missing."

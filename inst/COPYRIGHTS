@@ -11,11 +11,13 @@ apaquarto
   Local modifications are listed in
   inst/_extensions/wjschne/apaquarto/PATCHES.md. The bundled Word reference
   document apaquarto.docx is modified too; it is binary, so the changes to it do
-  not appear in that diff: the Table style in it sets 10 pt type, six cloned
-  table styles (Table6 to Table9, Table11, Table12) carry the other sizes
-  that apatablesize.lua selects per table, a paragraph style (ApaTableRule)
-  draws the rule under a column spanner, and the fixed cell padding of every
-  table style is cut from 58 to 15 twips per side. These modifications are
+  not appear in that diff: it adds seven table styles, Table6 to Table12,
+  each setting one type size from 6 to 12 pt with cell padding of 15 twips
+  per side (apaTables tables use Table10, 10 pt, unless another size is
+  chosen, and apatablesize.lua selects the style per table); a paragraph
+  style (ApaTableRule) that draws the rule under a column spanner; and five
+  character styles (ApaTable6 to ApaTable10) that the current filters no
+  longer use. The plain Table style is unchanged from upstream. These modifications are
   carried in this package only; they have not been contributed back to the
   upstream project.
 

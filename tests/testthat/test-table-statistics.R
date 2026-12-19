@@ -78,7 +78,7 @@ test_that("no table note gives a statistic ownership with the word own", {
     apa.aov.table(lm(attractiveness ~ gender * alcohol, data = goggles)))
   for (tbl in tables) {
     notes <- c(vapply(tbl$spec$notes, as_plaintext, character(1)),
-               tbl$table_note, tbl$table.note)
+               tbl$table_note)
     expect_false(any(grepl("\\bown\\b", notes, ignore.case = TRUE)), info = notes[1])
   }
 })
@@ -114,7 +114,7 @@ test_that("the Alf-Graf interval for a proportion of variance stays within 0 and
   d <- data.frame(a = stats::rnorm(30), b = stats::rnorm(30))
   d$y <- .3 * d$a + stats::rnorm(30)
   t1 <- apa.reg.table(lm(y ~ a, d), lm(y ~ a + b, d))
-  shown <- unlist(t1$table_body[, c("Unique_95%_CI", "Delta_Fit")])
+  shown <- unlist(t1$table_body[, c("sr2_95%_CI", "Difference")])
   expect_false(any(grepl("[-.", shown, fixed = TRUE)))
   expect_false(any(grepl("[-0", shown, fixed = TRUE)))
 })

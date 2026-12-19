@@ -812,7 +812,7 @@ test_that("the floored-size warning is destination-aware, not apa_layout_decide(
   expect_false(grepl("\n", msg, fixed = TRUE))
 })
 
-test_that("apa_quarto_markdown_block() does not burn the once-per-render journal-mode warning", {
+test_that("a Word table does not warn about PDF journal mode, and does not burn that warning", {
   # The muffling handler must NOT be a BLANKET
   # `withCallingHandlers(apa_layout_decide(...), warning = function(w)
   # invokeRestart("muffleWarning"))`, which catches every warning
@@ -830,36 +830,32 @@ test_that("apa_quarto_markdown_block() does not burn the once-per-render journal
   # directly.
   apa_reset_version_warnings()
   on.exit(apa_reset_version_warnings(), add = TRUE)
+  #
+  # Journal mode is a PDF setting: a .docx is laid out on the reference
+  # document's page, so a Word table says nothing about it -- and the
+  # warning must still be there, unspent, for the PDF tables of the same
+  # render.
   local_mocked_bindings(
+    apa_quarto_docx_target = function() TRUE,
     apa_render_metadata = function() {
       list(format = list("apaquarto-docx" = list(documentmode = "jou")))
     }
   )
-  w <- tryCatch({
-    apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3]))
-    NULL
-  }, warning = function(w) w)
-  expect_false(is.null(w))
-  expect_match(conditionMessage(w), "documentmode: jou", fixed = TRUE)
-
-  # The design IS "once per render" (see R/apaquarto-version.R's own
-  # comment), so a second, later call with the same key must now stay
-  # silent -- that is not a defect, it is proof the flag was consumed by a
-  # REAL warning the caller actually saw (the assertion just above), rather
-  # than the blanket-handler bug: silently pre-burning the key with the warning
-  # never reaching anyone at all. Distinguishing those two shapes is exactly
-  # why the assertion above has to pass FIRST.
+  expect_no_warning(apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3])))
   w2 <- tryCatch({
     apa_warn_journal_mode(apa_page_geometry("portrait",
-      list(format = list("apaquarto-docx" = list(documentmode = "jou")))))
+      list(format = list("apaquarto-pdf" = list(documentmode = "jou")))))
     NULL
   }, warning = function(w) w)
-  expect_true(is.null(w2))
+  expect_false(is.null(w2))
+  expect_match(conditionMessage(w2), "documentmode: jou", fixed = TRUE)
 })
 
-test_that("apa_quarto_markdown_block() does not burn the once-per-render unknown-geometry warning", {
+test_that("Word and HTML tables do not warn about a PDF geometry setting", {
   # The companion case: an unrecognised YAML geometry setting, the other
-  # apa_warn_once() call inside apa_layout_decide() (R/page-geometry.R).
+  # apa_warn_once() call inside apa_layout_decide() (R/page-geometry.R). It
+  # is LaTeX's page; a Word table is laid out on the reference document's,
+  # and an HTML table is not laid out at all.
   apa_reset_version_warnings()
   on.exit(apa_reset_version_warnings(), add = TRUE)
   local_mocked_bindings(
@@ -867,12 +863,83 @@ test_that("apa_quarto_markdown_block() does not burn the once-per-render unknown
       list(format = list("pdf" = list(geometry = list("left=2cm"))))
     }
   )
-  w <- tryCatch({
-    apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3]))
-    NULL
-  }, warning = function(w) w)
-  expect_false(is.null(w))
-  expect_match(conditionMessage(w), "geometry", fixed = TRUE)
+  expect_no_warning(apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3])))
+  local_mocked_bindings(apa_quarto_docx_target = function() TRUE)
+  expect_no_warning(apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3])))
+})
+
+test_that("an HTML or slide table is not run through the page ladder", {
+  called <- FALSE
+  local_mocked_bindings(apa_layout_decide = function(...) {
+    called <<- TRUE
+    list(size = APA_QUARTO_DEFAULT_SIZE, rotate = FALSE, fits = TRUE, width = 1)
+  })
+  apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3]))
+  expect_false(called)
+})
+
+test_that("Word: an explicit font.size is priced at the size Word prints", {
+  seen <- "unset"
+  local_mocked_bindings(apa_quarto_docx_target = function() TRUE)
+  local_mocked_bindings(apa_layout_decide = function(plan, geom = NULL, geom_landscape = NULL,
+                                                     landscape = NA, can_execute_rotation = TRUE,
+                                                     size = NULL, col_overhead_in = 0) {
+    seen <<- size
+    list(size = if (is.null(size)) APA_QUARTO_DEFAULT_SIZE else size,
+         rotate = FALSE, fits = TRUE, width = 1)
+  })
+  expect_warning(apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3]), font.size = 8.6),
+                 "rather than the 8.6 points requested")
+  expect_identical(seen, apa_quarto_delivered_size(8.6))
+  apa_quarto_markdown_block(apa.cor.table(attitude[, 1:3]))
+  expect_null(seen)
+})
+
+test_that("Word: the page comes from the reference document; a document naming its own gets that page and no rotation", {
+  # the bundled reference: the standard 6.5 by 9 in text block
+  p <- apa_docx_page(meta = NULL)
+  expect_false(p$custom)
+  expect_equal(p$geom$width, 6.5, tolerance = 1e-6)
+  expect_equal(p$geom_landscape$width, 9, tolerance = 1e-6)
+
+  # a reference document with an A4 page and 1.5 in side margins
+  ref <- withr::local_tempfile(fileext = ".docx")
+  src <- system.file("_extensions", "wjschne", "apaquarto", "apaquarto.docx",
+                     package = "apaTables")
+  dir <- withr::local_tempdir()
+  utils::unzip(src, exdir = dir)
+  docxml <- file.path(dir, "word", "document.xml")
+  x <- paste(readLines(docxml, warn = FALSE), collapse = "\n")
+  x <- sub('w:w="12240"', 'w:w="11906"', x)
+  x <- sub('w:h="15840"', 'w:h="16838"', x)
+  x <- gsub('w:left="1440"', 'w:left="2160"', x)
+  x <- gsub('w:right="1440"', 'w:right="2160"', x)
+  writeLines(x, docxml)
+  withr::with_dir(dir, utils::zip(ref, files = list.files(".", recursive = TRUE,
+                                                           all.files = TRUE),
+                                  flags = "-qr"))
+  meta <- list(format = list("apaquarto-docx" = list("reference-doc" = ref)))
+  q <- apa_docx_page(meta = meta)
+  expect_true(q$custom)
+  expect_equal(q$geom$width, (11906 - 2 * 2160) / 1440, tolerance = 1e-6)
+
+  # with that document, a requested rotation is refused and said once
+  apa_reset_version_warnings()
+  on.exit(apa_reset_version_warnings(), add = TRUE)
+  local_mocked_bindings(apa_quarto_docx_target = function() TRUE,
+                        apa_render_metadata = function() meta)
+  msgs <- character()
+  run <- function() withCallingHandlers(
+    apa_quarto_markdown_block(apa.cor.table(mtcars[, 1:8], landscape = TRUE)),
+    warning = function(w) { msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning") })
+  wrapped <- paste0("{.", APA_QUARTO_LANDSCAPE_CLASS, " ")
+  out <- run()
+  expect_true(any(grepl("sets reference-doc: to a different Word reference document", msgs, fixed = TRUE)))
+  expect_false(grepl(wrapped, out, fixed = TRUE))
+  # the check can see a rotated table: the same call with the bundled
+  # reference document rotates
+  local_mocked_bindings(apa_render_metadata = function() NULL)
+  expect_true(grepl(wrapped, run(), fixed = TRUE))
 })
 
 test_that("an explicit font.size across the whole 6-12 range reaches the docx as a real style, never an invented one", {
@@ -1066,4 +1133,40 @@ test_that("apatablesize.lua's return statement is the plain array shape, not aug
   skip_if(yml == "")
   ytxt <- paste(readLines(yml, warn = FALSE), collapse = "\n")
   expect_true(grepl("apatablesize.lua", ytxt, fixed = TRUE))
+})
+
+# pandoc reads each grid cell as its own block, so a label that starts like
+# a list, quote or heading must be made literal; and a wide (East Asian)
+# character takes two columns of grid source.
+md_first_cells <- function(labs) {
+  set.seed(1)
+  d <- data.frame(g = factor(rep(labs, each = 3), levels = labs), y = rnorm(3 * length(labs)))
+  tb <- apa.1way.table(iv = g, dv = y, data = d)
+  md <- apa_markdown_table(apa_display_plan(tb$spec), font_size = NULL, rules = FALSE)
+  f <- withr::local_tempfile(fileext = ".md")
+  writeLines(md, f)
+  h <- paste(system2("pandoc", c(f, "-t", "html"), stdout = TRUE), collapse = "")
+  cells <- regmatches(h, gregexpr("<td[^>]*>.*?</td>", h, perl = TRUE))[[1]]
+  list(html = h,
+       first = gsub("&gt;", ">", gsub("<[^>]+>", "", cells[seq(1, length(cells), by = 4)])))
+}
+
+test_that("labels that look like lists, quotes or headings stay literal in a grid cell", {
+  skip_if(Sys.which("pandoc") == "", "pandoc not available")
+  labs <- c("(1) Low", "a) Control", "A. Group", "i. first", "#. x", "# items",
+            "- none", "+ more", "> 65", ":def", "1. rating")
+  r <- md_first_cells(labs)
+  expect_false(grepl("<(ol|ul|blockquote|h[1-6]|dl)", r$html))
+  expect_identical(r$first[seq_along(labs)], labs)
+  # ordinary text and numbers are not escaped
+  expect_identical(apa_md_escape_list_marker(c("3.09", "-0.25", "Mr.Smith", "Low (1)")),
+                   c("3.09", "-0.25", "Mr.Smith", "Low (1)"))
+})
+
+test_that("a label in Chinese characters keeps the grid's columns", {
+  skip_if(Sys.which("pandoc") == "", "pandoc not available")
+  labs <- c("年龄组别", "性别")
+  r <- md_first_cells(labs)
+  expect_identical(r$first[seq_along(labs)], labs)
+  expect_match(r$html, "<thead>", fixed = TRUE)
 })

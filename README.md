@@ -12,7 +12,7 @@ A common task faced by researchers is the creation of APA style (i.e., American 
 The development version of the apaTables R package is hosted here on GitHub. The current stable version is on CRAN, see apaTables [here.](https://cran.r-project.org/package=apaTables)
 
 **Version 4.0.0 has not been released on CRAN yet.**
-`install.packages("apaTables")` still delivers the CRAN version (2.0.8), which
+`install.packages("apaTables")` still delivers the CRAN version (2.0.x), which
 has none of the Version 4.0.0 features described on this page — including
 everything in the quick start below. To use them now, install the development
 version from GitHub (the commands under "Install the Development Version",
@@ -181,6 +181,9 @@ Copy it into your manuscript.
 To put several tables in one file, list them all:
 
 ``` r
+table1 <- apa.cor.table(data = attitude)
+table2 <- apa.d.table(iv = gender, dv = attractiveness, data = goggles)
+table3 <- apa.1way.table(iv = alcohol, dv = attractiveness, data = goggles)
 apa.save(filename = "AllTables.docx", table1, table2, table3)
 ```
 
@@ -217,7 +220,7 @@ apa.quarto.new(path = "my-paper")
 > ```
 >
 > before any of your R code runs, and produces no file. **If you already have a
-> project**, run `apa.quarto.setup()` once in the project folder instead — it installs
+> project**, run `apa.quarto.setup(path = ".")` once in the project folder instead — it installs
 > the same thing into a folder you already have.
 >
 > What these functions install is **a copy of apaquarto tested with apaTables** —
@@ -278,7 +281,7 @@ apa.quarto.new(path = "my-paper")
 > ```
 >
 > before any of your R code runs, and produces no file. **If you already have a
-> project**, run `apa.quarto.setup()` once in the project folder instead — it installs
+> project**, run `apa.quarto.setup(path = ".")` once in the project folder instead — it installs
 > the same thing into a folder you already have.
 >
 > What these functions install is **a copy of apaquarto tested with apaTables** —
@@ -334,6 +337,7 @@ and on the slide where you want the table:
 
 ````
 ```{r}
+library(apaTables)
 my_table <- apa.cor.table(data = attitude)
 apa.quarto.revealjs(x = my_table)
 ```
@@ -381,7 +385,7 @@ apa.quarto.new(path = "my-paper")
 > ```
 >
 > before any of your R code runs, and produces no file. **If you already have a
-> project**, run `apa.quarto.setup()` once in the project folder instead — it installs
+> project**, run `apa.quarto.setup(path = ".")` once in the project folder instead — it installs
 > the same thing into a folder you already have.
 >
 > What these functions install is **a copy of apaquarto tested with apaTables** —
@@ -475,6 +479,7 @@ lines. So a hand-written note can carry exactly the same formatting as a
 generated one:
 
 ``` r
+blk1 <- lm(sales ~ adverts, data = album)
 my_table <- apa.reg.table(blk1)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. *R*^2^ is the variance explained.")
@@ -510,6 +515,8 @@ itself.** It works in the title and the note, in both of the ways shown above,
 and on every destination:
 
 ``` r
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
 my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. Δ*R*² is the change in variance explained.")
@@ -521,6 +528,8 @@ and the same thing as a settings line:
 ```{r}
 #| label: tbl-blocks
 #| apa-note: "*N* = 200. Δ*R*² is the change in variance explained."
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
 my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table)
 ```
@@ -532,6 +541,9 @@ This works in *both* places: R reads the escape inside a string, and the
 settings line reads it too, as long as the value is in **double quotes**.
 
 ``` r
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
+my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table,
                note = "*N* = 200. \u0394*R*\u00b2 is the change in variance explained.")
 ```
@@ -540,6 +552,8 @@ apa.quarto.pdf(x = my_table,
 ```{r}
 #| label: tbl-blocks
 #| apa-note: "*N* = 200. \u0394*R*\u00b2 is the change in variance explained."
+blkA <- lm(sales ~ adverts, data = album)
+blkB <- lm(sales ~ adverts + airplay + attract, data = album)
 my_table <- apa.reg.table(blkA, blkB)
 apa.quarto.pdf(x = my_table)
 ```
@@ -706,7 +720,7 @@ that every column is kept.
 - **Word and HTML output**: `apa.save()` writes Microsoft Word (.docx) and HTML files (chosen by the file extension) via the flextable and officer packages.
 - **`apa.ezANOVA.table()` removed**: The ez package was archived on CRAN. Use `apa.afex.table()` with `afex::aov_ez()` output for repeated-measures and mixed designs instead.
 - **`apa.reg.boot.table()` removed**: bootstrapped regression tables are not part of this release. `apa.reg.table()` still makes the standard regression table.
-- **Upgrading from 2.0.8**: the [migration guide](https://dstanley4.github.io/apaTables/articles/migrating-to-4.0.html) lists what to change -- Word files are now `.docx`, tables are numbered 1 by default, a table now prints sideways only when it needs to, correlation tables show *p* values, and some ANOVA and hierarchical regression numbers are corrected.
+- **Upgrading from 2.0.x**: the [migration guide](https://dstanley4.github.io/apaTables/articles/migrating-to-4.0.html) lists what to change -- Word files are now `.docx`, tables are numbered 1 by default, a table now prints sideways only when it needs to, correlation tables show *p* values, and some ANOVA and hierarchical regression numbers are corrected.
 
 Citing apaTables
 ----------------

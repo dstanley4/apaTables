@@ -204,8 +204,10 @@ test_that("apa_quarto_latex_block() passes the builder argument into the layout 
 test_that("apa_quarto_markdown_block() passes the builder argument into the layout decision, which it never did", {
   # The Word-facing sibling of the test above -- both emitters share the same
   # precedence resolver (apa_landscape_request()), but each has its own call
-  # site into apa_layout_decide() and each needed its own wiring.
+  # site into apa_layout_decide() and each needed its own wiring. Only a
+  # Word render is laid out, so the test is one.
   captured <- NULL
+  testthat::local_mocked_bindings(apa_quarto_docx_target = function() TRUE)
   testthat::local_mocked_bindings(
     apa_layout_decide = function(plan, geom = NULL, geom_landscape = NULL,
                                  landscape = NA, can_execute_rotation = TRUE,

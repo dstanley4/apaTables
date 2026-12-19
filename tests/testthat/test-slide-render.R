@@ -124,7 +124,7 @@ test_that("a pptx render actually contains the table", {
   xml <- apa_pptx_slide2_xml(
     apa_render_slide_fixture("slide-spanners-pptx", "pptx"))
   expect_match(xml, "<a:tbl", fixed = TRUE)
-  for (val in c("60.62", "alcohol", "None")) {
+  for (val in c("60.63", "alcohol", "None")) {
     expect_match(xml, val, fixed = TRUE)
   }
 })
@@ -169,13 +169,13 @@ test_that("the blocks regression table renders complete, at its capped size", {
   # dropped, everything above would still pass.
   expect_match(html, "Fit", fixed = TRUE)
 
-  # 14.6pt is what the two-constraint model (height budget and wrap cap)
+  # 14.92pt is what the two-constraint model (height budget and wrap cap)
   # returns for this table. Pinned because it is the number a reader of the
   # deck actually sees, and because a silent revert to the height-only model
   # would emit a LARGER size here and overflow. Measured: reverting
   # px <- min(by_height, by_width) to px <- by_height emits 17.06pt and this
   # assertion catches it.
-  expect_match(html, "font-size: 14.6pt;", fixed = TRUE)
+  expect_match(html, "font-size: 14.92pt;", fixed = TRUE)
 })
 
 test_that("furniture is opt-in and appears where asked", {
@@ -227,7 +227,7 @@ test_that("pptx gets a real table with spanner labels over the right columns", {
   expect_identical(rows[[2]][2], "None")
   expect_identical(rows[[1]][4], "alcohol")
   # the body still carries its numbers
-  expect_true(any(vapply(rows, function(r) any(grepl("60.62", r, fixed = TRUE)),
+  expect_true(any(vapply(rows, function(r) any(grepl("60.63", r, fixed = TRUE)),
                          logical(1))))
 
   # Width regression guard. The defect this table's flattened "Marginal"

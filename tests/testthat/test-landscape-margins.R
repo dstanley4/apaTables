@@ -188,7 +188,8 @@ test_that("the no-geometry warning names the file it actually tried and gives ad
                   warning = function(w) conditionMessage(w))
   expect_match(msg, "this project is using", fixed = TRUE)
   expect_match(msg, proj$path, fixed = TRUE)
-  expect_match(msg, "apa.quarto.setup()", fixed = TRUE)
+  # the exact line to type, with the project folder that holds the copy
+  expect_match(msg, 'apa.quarto.setup(path = "/some/project")', fixed = TRUE)
   expect_false(grepl("reinstall apaTables", msg, fixed = TRUE))
 
   apa_reset_version_warnings()
@@ -199,7 +200,7 @@ test_that("the no-geometry warning names the file it actually tried and gives ad
   expect_match(msg2, "the apaquarto.docx bundled with apaTables", fixed = TRUE)
   expect_match(msg2, inst$path, fixed = TRUE)
   expect_match(msg2, "reinstall apaTables", fixed = TRUE)
-  expect_false(grepl("apa.quarto.setup()", msg2, fixed = TRUE))
+  expect_false(grepl("apa.quarto.setup(", msg2, fixed = TRUE))
 
   # NO EMBEDDED NEWLINE, in either branch: knitr wraps only single-line
   # warnings, so

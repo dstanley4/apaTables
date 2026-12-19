@@ -713,7 +713,7 @@ apa_quarto_knit_print <- function(x, ...) {
 # shows them verbatim (an unescaped leading "* " would be eaten as a bullet
 # marker, deleting a significance star).
 rt_to_markdown <- function(rt) {
-  runs <- if (is.character(rt)) list(rt_run(rt)) else unclass(rt)
+  runs <- rt_runs(rt)
   one <- function(r) {
     txt <- gsub("([*^~_])", "\\\\\\1", r$text)
     if (identical(r$script, "super")) txt <- paste0("^", txt, "^")
@@ -744,8 +744,10 @@ rt_to_markdown <- function(rt) {
 #' HTML file. The table body is displayed the same way
 #' \code{\link{apa.quarto.pdf}} / \code{\link{apa.quarto.docx}} /
 #' \code{\link{apa.quarto.html}} display it (apaquarto supplies the number,
-#' title, and "Note." framing from the chunk's settings lines); a table
-#' object with no spec falls back to the default knitr printing.
+#' title, and "Note." framing from the chunk's settings lines). In an R
+#' Markdown document, which has no apaquarto, the number, title and note are
+#' printed as paragraphs around the table. A table object with no spec falls
+#' back to the default knitr printing.
 #'
 #' @param x An `apa_table` object (the result of an `apa.*.table()` builder).
 #' @param ... Additional arguments passed on when the table is not going into
@@ -756,7 +758,7 @@ rt_to_markdown <- function(rt) {
 #' @exportS3Method knitr::knit_print
 knit_print.apa_table <- function(x, ...) {
   if (!is.null(x$spec)) {
-    return(apa_quarto_knit_print(x$spec, ...))
+    return(apa_quarto_render(x$spec, number = apa_rmarkdown_number(x)))
   }
   NextMethod()
 }

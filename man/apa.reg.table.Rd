@@ -89,13 +89,14 @@ found this approach can under some circumstances lead to inaccurate
 confidence intervals on proportion-of-variance values. The interval is
 symmetric and, for a small effect, can extend below 0; the limits are
 held to the range 0 to 1, so a lower limit can print as .00 where the
-formula gave a negative value.
+formula gave a negative value. Near zero the interval can also be very
+narrow, even [.00, .00]; that reflects the approximation, not precision
+in the estimate.
 
 The confidence interval for R-squared -- and, when a model has a single
 predictor, the interval for the semi-partial correlation squared of
-that predictor, which then equals R-squared -- is computed by
-\code{MBESS::ci.R2()} using the noncentral F distribution for fixed
-predictors.
+that predictor, which then equals R-squared -- is computed from the
+noncentral F distribution for fixed predictors (Steiger & Fouladi, 1992).
 
 The confidence interval for b is the one \code{\link[stats]{confint}}
 gives. The interval for beta is that interval rescaled by the ratio of
@@ -116,7 +117,8 @@ table note defines only the columns shown.
 An unordered categorical predictor is shown with each level compared with
 the first level (the default coding in R), so the rows are labeled by
 level, such as \code{factor(cyl)6}. This holds even when
-\code{options(contrasts = c("contr.sum", "contr.poly"))} was set before
+\code{options(contrasts = c("contr.sum", "contr.poly"))}, or any other
+session-wide contrasts line such as \code{contr.helmert}, was set before
 the model was fitted, as is common for an ANOVA: \code{apa.reg.table()}
 fits the model again with the default coding, which gives the same fit
 and R-squared. Coding chosen for one model -- in
@@ -151,8 +153,10 @@ The title above each table and the note below it are written by
 apaTables from the table itself; on this route there is no way to
 supply your own wording at this time. Tables are set in 12 point, and a
 table too wide for an upright page gets a rotated (landscape) page
-rather than smaller type -- so a wide table coming out sideways
-is expected, not an error.
+rather than smaller type -- so a wide table coming out sideways is
+expected, not an error. Only a table too wide even for a rotated page is
+set smaller; below 6 point apa.save() warns, and a table that cannot fit
+at any size stops it, with no file written.
 }
 
 \section{Quarto documents}{
@@ -239,12 +243,14 @@ or are collected at the end of the manuscript. There is nothing to add to the ch
 YAML header. A table wider still -- wider than even a rotated page -- is
 printed smaller instead, as small as it has to be so
 that no column is cut off. If that takes the type below 6 points, a
-warning in the rendered draft says so and points to \code{\link{apa.save}}
-for a full-size Word version. A table too tall for the page needs nothing
+warning in the rendered draft says so; splitting the variables into two
+tables keeps the type readable. A table too tall for the page needs
+nothing
 either: it continues onto the next page by itself, with the column
 headings repeated at the top of each continuation and the note below the
-last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-sits alone on a page, always at full size.
+last piece. In \code{\link{apa.save}} files each table sits alone on a
+page in 12 point type, turned sideways when it is too wide; only a table
+too wide even for a rotated page is set smaller.
 
 To see this table (and every apaTables table type) in a complete
 working document, type
@@ -337,8 +343,6 @@ Alf Jr, E. F., & Graf, R. G. (1999). Asymptotic confidence limits for the differ
 Algina, J., Keselman, H. J., & Penfield, R. J. (2008). Note on a confidence interval for the squared semipartial correlation coefficient. Educational and Psychological Measurement, 68(5), 734-741.
 
 Jones, J. A., & Waller, N. G. (2013). Computing confidence intervals for standardized regression coefficients. Psychological Methods, 18(4), 435-453.
-
-Kelley, K. (2007). Constructing confidence intervals for standardized effect sizes: Theory, application, and implementation. Journal of Statistical Software, 20(8), 1-24.
 
 Steiger, J. H., & Fouladi, R. T. (1992). R2: A computer program for interval estimation, power calculation, and hypothesis testing for the squared multiple correlation. Behavior Research Methods, Instruments, & Computers, 24, 581-582.
 }

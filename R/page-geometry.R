@@ -104,18 +104,52 @@ apa_quarto_format_names <- function(meta) {
   if (is.list(fmt)) names(fmt) else as.character(fmt)
 }
 
+# The YAML format name being rendered now -- "apaquarto-pdf" while the PDF
+# of a document listing apaquarto-pdf and apaquarto-docx renders -- or NULL
+# outside a render or when no listed name matches the writer. The writer
+# (knitr's pandoc_to) is "latex" for every PDF format, so a PDF render looks
+# for a name that is "pdf" or ends "-pdf".
+apa_rendering_format <- function(meta) {
+  fmt <- if (is.list(meta)) meta$format else NULL
+  nms <- if (is.list(fmt)) names(fmt) else as.character(fmt)
+  if (!length(nms)) return(NULL)
+  to <- apa_quarto_actual_format()
+  if (is.na(to)) return(NULL)
+  key <- if (identical(to, "latex")) "pdf" else to
+  hit <- nms[!is.na(nms) & (nms == key | endsWith(nms, paste0("-", key)))]
+  if (length(hit)) hit[1] else NULL
+}
+
 # One YAML setting, looked up the way Quarto resolves it for the writer: a
 # key set inside the output format wins, and a key set at the top level
 # applies to every format. Both placements were confirmed by rendering --
 # documentmode: jou at the top level and under format: apaquarto-pdf: each
-# produced the same 3.345 in journal column.
+# produced the same 3.345 in journal column. When the document lists more
+# than one format, only the block of the format being rendered counts: a
+# documentmode: jou under apaquarto-pdf says nothing about the Word render
+# of the same document. Outside a render (no format known) the first block
+# holding the key is used, as before.
 apa_yaml_setting <- function(meta, key) {
   if (!is.list(meta) || !length(meta)) return(NULL)
   fmt <- meta$format
   if (is.list(fmt)) {
-    for (f in fmt) if (is.list(f) && !is.null(f[[key]])) return(f[[key]])
+    cur <- apa_rendering_format(meta)
+    if (!is.null(cur)) {
+      f <- fmt[[cur]]
+      if (is.list(f) && !is.null(f[[key]])) return(f[[key]])
+    } else {
+      for (f in fmt) if (is.list(f) && !is.null(f[[key]])) return(f[[key]])
+    }
   }
   meta[[key]]
+}
+
+# Is the format being rendered one of apaquarto's? Read from the format
+# being rendered when it can be identified, from any listed format otherwise.
+apa_rendering_apaquarto <- function(meta) {
+  cur <- apa_rendering_format(meta)
+  if (!is.null(cur)) return(grepl("^apaquarto-", cur))
+  any(grepl("^apaquarto-", apa_quarto_format_names(meta)))
 }
 
 # A LaTeX length as inches, or NA when the unit is not one of TeX's.
@@ -189,7 +223,7 @@ apa_page_geometry <- function(page = "portrait", meta = NULL,
 
   unknown <- NULL
   fmts <- apa_quarto_format_names(meta)
-  apaq <- any(grepl("^apaquarto-", fmts))
+  apaq <- apa_rendering_apaquarto(meta)
   landscape <- identical(page, "landscape")
 
   # No metadata at all -- console use, a bare knitr LaTeX run, a format we

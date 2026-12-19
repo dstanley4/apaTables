@@ -58,7 +58,10 @@ for it: \code{apa.save()} measures every table, and one that will not
 fit upright is placed on a landscape page at full size. A table too wide
 even for a landscape page -- or kept upright with \code{landscape =
 FALSE} -- is set in smaller type so that every column is kept; no column
-is cut off. To decide the orientation yourself, use the
+is cut off. Below 6 point \code{apa.save()} warns, naming the table and
+the size it was given, and a table too wide to fit at any size stops
+\code{apa.save()} with no file written; split its variables into two
+tables. To decide the orientation yourself, use the
 \code{landscape} argument of the function that built the table -- for
 example \code{apa.cor.table(data = attitude, landscape = TRUE)}; an explicit
 value always wins over measurement.

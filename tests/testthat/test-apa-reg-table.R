@@ -13,8 +13,8 @@ test_that("apa.reg.table single block has correct structure", {
      expect_equal(r1$table_number, 1)
      expect_true(is.data.frame(r1$table_body))
      expect_equal(nrow(r1$table_body), 7)
-     # Single block should not have Delta_Fit column
-     expect_false("Delta_Fit" %in% names(r1$table_body))
+     # Single block should not have a Difference column
+     expect_false("Difference" %in% names(r1$table_body))
      expect_true("Fit" %in% names(r1$table_body))
 })
 
@@ -44,8 +44,8 @@ test_that("apa.reg.table single block column names at 95% default", {
      expect_true("b" %in% col_names)
      expect_true("b_95%_CI" %in% col_names)
      expect_true("beta" %in% col_names)
-     expect_true("Unique_R2" %in% col_names)
-     expect_true("Unique_95%_CI" %in% col_names)
+     expect_true("sr2" %in% col_names)
+     expect_true("sr2_95%_CI" %in% col_names)
      expect_true("r" %in% col_names)
 })
 
@@ -55,7 +55,7 @@ test_that("apa.reg.table two blocks has correct structure", {
      r2 <- apa.reg.table(blk1, blk2, table.number = 2)
      expect_s3_class(r2, "apa_table")
      expect_equal(r2$table_number, 2)
-     expect_true("Delta_Fit" %in% names(r2$table_body))
+     expect_true("Difference" %in% names(r2$table_body))
      expect_true(grepl("Hierarchical", r2$table_title))
      expect_equal(length(r2$table_block_results), 2)
 })
@@ -79,8 +79,8 @@ test_that("apa.reg.table prop.var.conf.level changes CI labels", {
      blk1 <- lm(sales ~ adverts + airplay + attract, data = album)
      r95 <- apa.reg.table(blk1, prop.var.conf.level = .95)
      r90 <- apa.reg.table(blk1, prop.var.conf.level = .90)
-     expect_true("Unique_95%_CI" %in% names(r95$table_body))
-     expect_true("Unique_90%_CI" %in% names(r90$table_body))
+     expect_true("sr2_95%_CI" %in% names(r95$table_body))
+     expect_true("sr2_90%_CI" %in% names(r90$table_body))
 })
 
 test_that("apa.reg.table single predictor model works", {
@@ -142,7 +142,7 @@ test_that("a step written as a new parameterisation is accepted", {
                              lm(mpg ~ poly(wt, 2), data = mtcars))
      t_raw <- apa.reg.table(lm(mpg ~ wt, data = mtcars),
                             lm(mpg ~ wt + I(wt^2), data = mtcars))
-     delta <- function(t) t$table_body$Delta_Fit[grepl("Delta", t$table_body$Delta_Fit)]
+     delta <- function(t) t$table_body$Difference[grepl("Delta", t$table_body$Difference)]
      expect_identical(delta(t_poly), delta(t_raw))
 })
 
@@ -191,7 +191,7 @@ test_that("a predictor name with a hyphen or a space keeps beta and r", {
      d <- mtcars
      d$`pre-test` <- d$wt
      d$`my var` <- d$qsec
-     shown <- c("b", "b_95%_CI", "beta", "beta_95%_CI", "Unique_R2", "r")
+     shown <- c("b", "b_95%_CI", "beta", "beta_95%_CI", "sr2", "r")
      plain <- apa.reg.table(lm(mpg ~ wt + qsec, data = d))
      odd   <- apa.reg.table(lm(mpg ~ `pre-test` + `my var`, data = d))
      expect_identical(odd$table_body[, shown], plain$table_body[, shown])
@@ -213,7 +213,7 @@ test_that("r is left blank only for a term that multiplies", {
      d <- mtcars
      d$`a*b` <- d$hp
      d$`pre-test` <- d$wt
-     shown <- c("b", "beta", "Unique_R2", "r")
+     shown <- c("b", "beta", "sr2", "r")
      # a variable named `a*b` is not a product
      expect_identical(apa.reg.table(lm(mpg ~ `a*b` + qsec, data = d))$table_body[, shown],
                       apa.reg.table(lm(mpg ~ hp + qsec, data = d))$table_body[, shown])
@@ -371,3 +371,22 @@ test_that("blocks whose rows are reordered among tied outcomes are refused as re
      expect_s3_class(apa.reg.table(lm(y ~ g, data = dl), lm(y ~ g + b, data = dl2)), "apa_table")
 })
 
+
+test_that("a predictor lm() could not estimate is named, not printed as NA", {
+  d <- album
+  d$adv2 <- d$adverts * 2
+  m <- lm(sales ~ adverts + adv2 + airplay, data = d)
+  expect_error(apa.reg.table(m),
+               "cannot show the model: lm() could not estimate adv2 (the coefficient is NA)",
+               fixed = TRUE)
+  b1 <- lm(sales ~ adverts, data = d)
+  expect_error(apa.reg.table(b1, m), "cannot show block 2", fixed = TRUE)
+})
+
+test_that("a TRUE/FALSE criterion is named, not left to cor.test()", {
+  d <- album
+  d$hit <- d$sales > 200
+  expect_error(apa.reg.table(lm(hit ~ adverts, data = d)),
+               "needs a numeric criterion, but hit is TRUE/FALSE values; convert it with as.numeric(hit)",
+               fixed = TRUE)
+})

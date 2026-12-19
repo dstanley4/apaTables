@@ -16,17 +16,17 @@ format: apaquarto-pdf
        * Send the whole folder. The _extensions folder travels with it and
          there is nothing for the person receiving it to do.
        * Send only this .qmd. The person receiving it puts it in a
-         folder and runs apa.quarto.setup() in R once, before rendering.
+         folder and runs apa.quarto.setup(path = ".") in R once, before rendering.
 
      Do not run "quarto add" or "quarto update" in this folder: both replace
      the extension with the standard one, which brings back bugs in table
-     numbering. If that happens, run apa.quarto.setup() to put it back. -->
+     numbering. If that happens, run apa.quarto.setup(path = ".") to put it back. -->
 
 ```{r}
 #| echo: false
 #| message: false
 library(apaTables)
-apa.quarto.setup()
+apa.quarto.setup(path = ".")
 ```
 
 ## Method

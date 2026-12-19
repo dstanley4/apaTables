@@ -5,9 +5,10 @@
 # A CONSTRUCTED table whose flextable width lands strictly between
 # apa_usable_width(FALSE, "a4") (7.27 in) and apa_usable_width(FALSE, "us")
 # (7.50 in) -- the only place a hardcoded portrait threshold of 7.5 can be
-# caught. No real apaTables example lands there (the eight builders'
-# shipped examples measure 2.16, 4.56, 5.21, 6.18, 8.57, 8.61, 10.23 and
-# 12.76 in), so the width is manufactured by widening one factor level's
+# caught. No real apaTables example lands there (the regression examples
+# measure 8.19 and 9.89 in since the sr2 heading replaced "Unique R2"; the
+# other builders' examples are further from the band), so the width is
+# manufactured by widening one factor level's
 # name in a plain apa.1way.table() until flextable's own measurement of the
 # widened column lands in the gap.
 #
@@ -41,6 +42,38 @@ band_table_7_27_to_7_50 <- function() {
      testthat::skip(sprintf(
           "no padding length in 1:300 produced a flextable width strictly between %.4f and %.4f in on this machine's font metrics -- cannot construct the A4/US-Letter band case here",
           lo, hi))
+}
+
+# The same idea for the ROTATED budgets: a table whose flextable width lands
+# strictly between apa_usable_width(TRUE, "us") (10.00 in) and
+# apa_usable_width(TRUE, "a4") (10.69 in), so it is set smaller on a
+# landscape US page and left at full size on a landscape A4 page. The
+# two-block album regression table used to land there (10.23 in) and
+# stopped doing so when its sr2 heading got narrower; no shipped example is
+# in the band now. Built from an eight-variable mtcars correlation table
+# with one variable name lengthened, choosing the length whose width is
+# nearest the middle of the band on this machine's font metrics; skips
+# rather than fails if no length lands in it.
+band_table_10_00_to_10_69 <- function() {
+     lo <- apaTables:::apa_usable_width(TRUE, "us")   # 10.00
+     hi <- apaTables:::apa_usable_width(TRUE, "a4")   # 10.69
+     best <- NULL
+     best_gap <- Inf
+     for (n in 1:200) {
+          d <- mtcars[, 1:8]
+          names(d)[1] <- strrep("a", n)
+          tb <- apa.cor.table(data = d)
+          w  <- flextable::flextable_dim(apaTables:::apa_flextable(tb))$widths
+          if (w >= hi) break
+          if (w > lo && abs(w - (lo + hi) / 2) < best_gap) {
+               best <- tb
+               best_gap <- abs(w - (lo + hi) / 2)
+          }
+     }
+     if (is.null(best)) testthat::skip(sprintf(
+          "no name length in 1:200 produced a flextable width strictly between %.4f and %.4f in on this machine's font metrics -- cannot construct the rotated A4/US-Letter band case here",
+          lo, hi))
+     best
 }
 
 # ---------------------------------------------------------------------------

@@ -54,9 +54,10 @@
 #' cases in that group with a value on \code{dv}; a case with a missing
 #' \code{dv} is left out, and a case with no value on \code{iv} is in no
 #' group. With \code{show.conf.interval = TRUE}, the 95\% confidence
-#' interval for each mean is the one-sample \emph{t} interval from
-#' \code{\link[stats]{t.test}}, which uses only the scores in that group,
-#' not a pooled error term.
+#' interval for each mean is the one-sample \emph{t} interval (the one
+#' \code{\link[stats]{t.test}} reports), which uses only the scores in that
+#' group, not a pooled error term. A group whose scores are all the same
+#' gets an interval of zero width, [\emph{M}, \emph{M}].
 #'
 #' \code{dv} must be numeric (a TRUE/FALSE \code{dv} gives proportions). A
 #' level of \code{iv} that no row of \code{data} has (for example, one left
@@ -87,8 +88,10 @@
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -172,12 +175,14 @@
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -259,10 +264,10 @@ apa.1way.table <- function(iv, dv, data,filename=NA, table.number=1, show.conf.i
      }
 
      iv.sub <- substitute(iv)
-     is.iv <- is.valid.name(iv.sub,data.col.names)
+     is.iv <- is.valid.name(iv.sub, data.col.names, fn = "apa.1way.table", arg = "iv")
 
      dv.sub <- substitute(dv)
-     is.dv  <- is.valid.name(dv.sub, data.col.names)
+     is.dv  <- is.valid.name(dv.sub, data.col.names, fn = "apa.1way.table", arg = "dv")
 
 
      if (is.dv==FALSE) {
@@ -276,7 +281,7 @@ apa.1way.table <- function(iv, dv, data,filename=NA, table.number=1, show.conf.i
      iv.name <- deparse(iv.sub)
      dv.name <- deparse(dv.sub)
 
-     iv <- as.factor(data[,iv.name])
+     iv <- apa_as_factor(data[,iv.name])
      dv <- data[,dv.name]
      dv <- apa_check_numeric_dv("apa.1way.table", dv, dv.name)
      # levels with no cases (left over after subset(), say) are not groups
@@ -346,12 +351,12 @@ apa.1way.table.work <- function(iv,dv,iv.name,dv.name, show.conf.interval, show.
 
           my.ns[r.num.iv,1] <- as.character(sum(!is.na(cur.cell)))
 
-          my.means[r.num.iv,1] <- sprintf("%1.2f",cell.mean)
-          my.sds[r.num.iv,1] <- sprintf("%1.2f",cell.sd)
-          LL <- get.ci.mean(cur.cell)$lower.conf.limit
-          UL <- get.ci.mean(cur.cell)$upper.conf.limit
-          ci_string <- sprintf("[%s, %s]", LL,UL)
-          my.ci[r.num.iv,1] <- ci_string
+          my.means[r.num.iv,1] <- apa_num(cell.mean, 2)
+          my.sds[r.num.iv,1] <- apa_num(cell.sd, 2)
+          if (isTRUE(show.conf.interval)) {
+               ci <- get.ci.mean(cur.cell)
+               my.ci[r.num.iv,1] <- sprintf("[%s, %s]", ci$lower.conf.limit, ci$upper.conf.limit)
+          }
      }
 
 

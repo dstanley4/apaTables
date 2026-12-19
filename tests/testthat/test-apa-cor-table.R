@@ -78,3 +78,29 @@ test_that("a call written for 2.0.8, with landscape passed by position, keeps it
                    c("data", "filename", "table.number", "show.conf.interval",
                      "show.sig.stars", "landscape"))
 })
+
+test_that("a pair left with too little by pairwise deletion is named", {
+  # A column that varies overall but not within the cases it shares with
+  # another (2.0.9 printed NA here; 4.0 crashed inside the p string)
+  d <- data.frame(a = c(1, 1, 1, 1, 1, 2, NA, NA), b = c(3, 4, 5, 6, 5, NA, 6, 7),
+                  c = c(1, 5, 2, 6, 3, 7, 4, 8))
+  expect_error(apa.cor.table(data = d),
+               "cannot correlate a with b: in the 5 cases that have a value on both, a has only one value",
+               fixed = TRUE)
+  expect_error(apa.cor.table(data = d, show.pvalue = FALSE), "a has only one value",
+               fixed = TRUE)
+  # fewer than 4 cases in common: cor.test() gives no confidence interval
+  expect_error(apa.cor.table(data = data.frame(a = c(1, 2, 4), b = c(2, 1, 5))),
+               "only 3 cases have a value on both", fixed = TRUE)
+  d2 <- attitude[, 1:3]
+  d2$sparse <- NA
+  d2$sparse[1:2] <- c(1, 5)
+  expect_error(apa.cor.table(data = d2),
+               "cannot correlate rating with sparse: only 2 cases have a value on both",
+               fixed = TRUE)
+  d3 <- data.frame(a = c(1, 2, 3, NA, NA, NA), b = c(NA, NA, NA, 4, 5, 6))
+  expect_error(apa.cor.table(data = d3), "no case has a value on both", fixed = TRUE)
+  # the boundary: 4 cases in common is enough, and matches cor.test()
+  ok <- apa.cor.table(data = data.frame(a = c(1, 2, 4, 3), b = c(2, 1, 5, 3)))
+  expect_s3_class(ok, "apa_table")
+})

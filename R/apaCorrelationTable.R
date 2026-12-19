@@ -87,8 +87,10 @@
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide correlation table coming
-#' out sideways is expected, not an error.
+#' rather than smaller type -- so a wide correlation table coming out
+#' sideways is expected, not an error. Only a table too wide even for a
+#' rotated page is set smaller; below 6 point apa.save() warns, and a table
+#' that cannot fit at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -172,12 +174,14 @@
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -284,6 +288,8 @@ apa.cor.table<-function(data, filename = NA, table.number = 1, show.conf.interva
           stop(sprintf("apa.cor.table() cannot correlate a column with fewer than two different values: %s. Leave it out of data.",
                        paste(names(data)[no_variation], collapse = ", ")), call. = FALSE)
      }
+     for (k in seq_along(data)) apa_check_finite("apa.cor.table", data[[k]], names(data)[k])
+     apa_cor_check_pairs(data)
 
 
      number_variables <- ncol(data)
@@ -411,8 +417,6 @@ apa.cor.table<-function(data, filename = NA, table.number = 1, show.conf.interva
 
 
      #make table
-     row_with_colnames <- colnames(output_matrix_console)
-     df_temp <- data.frame(output_matrix_console, stringsAsFactors = FALSE)
      rownames(output_matrix_console) <- rep(" ", length((rownames(output_matrix_console))))
      table_body <- output_matrix_console
 
@@ -590,3 +594,40 @@ cor_build_spec <- function(variable_names, descriptives, cor_mat, ci_mat, pvalue
                   meta = list(table.type = "correlation"))
 }
 
+
+
+# Pairwise deletion can leave one pair of columns with too little to
+# correlate even when every column varies on its own: fewer than 4 cases in
+# common (cor.test() gives no confidence interval below 4, and no r below 3),
+# or a column that does not vary across the cases it shares with the other.
+# Stop with the pair named rather than with cor.test()'s own error.
+apa_cor_check_pairs <- function(data) {
+     nm <- names(data)
+     for (i in seq_along(data)) {
+          for (j in seq_len(i - 1L)) {
+               both <- !is.na(data[[i]]) & !is.na(data[[j]])
+               n <- sum(both)
+               if (n < 4L) {
+                    stop(sprintf(paste0(
+                         "apa.cor.table() cannot correlate %s with %s: ",
+                         "%s, and a correlation with a confidence interval ",
+                         "needs at least 4. Leave one of them out of data."),
+                         nm[j], nm[i],
+                         if (n == 0L) "no case has a value on both"
+                         else if (n == 1L) "only 1 case has a value on both"
+                         else sprintf("only %d cases have a value on both", n)),
+                         call. = FALSE)
+               }
+               flat <- c(nm[j], nm[i])[c(length(unique(data[[j]][both])) < 2L,
+                                         length(unique(data[[i]][both])) < 2L)]
+               if (length(flat)) {
+                    stop(sprintf(paste0(
+                         "apa.cor.table() cannot correlate %s with %s: in ",
+                         "the %d cases that have a value on both, %s has ",
+                         "only one value. Leave one of them out of data."),
+                         nm[j], nm[i], n, flat[1]), call. = FALSE)
+               }
+          }
+     }
+     invisible(NULL)
+}

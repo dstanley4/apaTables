@@ -47,7 +47,7 @@ test_that("both example templates ship and are complete", {
     # template" -- those commands install the stock extension and, run in a
     # folder that already has apaTables' patched copy, silently revert it.
     expect_match(txt, "already installed", fixed = TRUE, info = nm)
-    expect_match(txt, "apa.quarto.setup()", fixed = TRUE, info = nm)
+    expect_match(txt, 'apa.quarto.setup(path = ".")', fixed = TRUE, info = nm)
     expect_no_match(txt, "quarto use template", fixed = TRUE)
     expect_no_match(txt, "quarto add wjschne/apaquarto", fixed = TRUE)
   }

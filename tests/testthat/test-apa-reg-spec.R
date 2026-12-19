@@ -15,9 +15,10 @@ test_that("reg_col_spec sr2_CI honors the prop.var conf level (90)", {
   expect_equal(as_plaintext(reg_col_spec("sr2_CI", 0.90)$label), "90% CI")
 })
 
-test_that("reg_col_spec sr2 header is 'Unique R2' with a superscript 2", {
+test_that("reg_col_spec sr2 header is an italic sr with a superscript 2", {
   s <- reg_col_spec("sr2")
-  expect_equal(as_plaintext(s$label), "Unique R2")
+  expect_equal(as_plaintext(s$label), "sr2")
+  expect_true(isTRUE(s$label[[1]]$italic))
   scripts <- vapply(s$label, function(rn) rn$script, character(1))
   expect_true("super" %in% scripts)
 })
@@ -43,7 +44,7 @@ test_that("apa.reg.table attaches a well-formed spec (single block)", {
   expect_length(s$row_groups, 0)
   labs <- vapply(s$col_labels, as_plaintext, character(1))
   expect_equal(labs[1], "Predictor")
-  expect_true("Unique R2" %in% labs)
+  expect_true("sr2" %in% labs)
   expect_false("\u0394Fit" %in% labs)   # single block has no difference column
   note <- as_plaintext(s$notes[[1]])
   expect_match(note, "^N = 200\\.")

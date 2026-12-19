@@ -162,3 +162,9 @@ test_that("apa.aov.table carries ONE title, on the console and in the spec", {
   expect_equal(trimws(tbl$latex.table.title), plain)
   expect_false(grepl("Fixed-Effects", plain, fixed = TRUE))
 })
+
+test_that("a lone capital letter in a name is kept, not read as the article a", {
+  expect_identical(apa_name_to_title("vitamin_A"), "Vitamin A")
+  expect_identical(apa_name_to_title("formA"), "Form A")
+  expect_identical(apa_title_case("time of a day"), "Time of a Day")
+})

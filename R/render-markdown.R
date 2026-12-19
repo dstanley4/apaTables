@@ -20,6 +20,14 @@
 # grid table does not error, it collapses into fewer columns or rows than
 # pandoc intended.
 
+# The width pandoc gives a piece of grid-table source: its DISPLAY width, in
+# which an East Asian wide character (Chinese, Japanese, Korean) takes two
+# columns. Counting characters instead pads a Chinese label short, the "|"
+# separators stop lining up with the "+---+" rules, and pandoc reads the
+# row as one merged cell (measured). Every width in this file is counted
+# with this.
+apa_md_width <- function(x) nchar(x, type = "width")
+
 # A cell is one richtext, or an apa_richtext_lines of several (a stacked
 # r / CI / p cell). Multi-line cells become several source lines inside the
 # grid cell, joined with a trailing backslash so pandoc emits a hard break.
@@ -60,8 +68,24 @@
 # rendered-width measurement. Requires the delimiter to be followed by
 # whitespace/end-of-line (matching pandoc's own list-marker rule) so an
 # ordinary decimal number like "3.09" is left untouched.
+#
+# The same holds for every other way pandoc can start a block, and factor
+# levels and variable names reach cells unchanged: "(1) Low" and "a) Control"
+# are ordered-list items (pandoc's fancy lists: letters, roman numerals,
+# parentheses, "#."), "- none" and "+ more" bullet items, "> 65" a block
+# quote, "# items" a heading, ": x" a definition. Each is made literal with
+# the one backslash pandoc documents for it; a line that only looks like
+# one (a negative number such as "-0.25", "Mr.Smith") is left alone.
 apa_md_escape_list_marker <- function(lines) {
-  gsub("^([0-9]+)([.)])(\\s|$)", "\\1\\\\\\2\\3", lines)
+  # 1. / 2) / a. / B) / iv. -- escape the delimiter
+  lines <- gsub("^([0-9]+|[A-Za-z]{1,6}|#)([.)])(\\s|$)", "\\1\\\\\\2\\3", lines)
+  # (1) / (a) / (iv) / (@) / (@label) / (#) -- escape the opening parenthesis
+  lines <- gsub("^\\((([0-9]+|[A-Za-z]{1,6}|#|@[A-Za-z0-9_-]*))\\)(\\s|$)",
+                "\\\\(\\1)\\3", lines)
+  # - x / + x / --- (bullets and rules), : x (definitions)
+  lines <- gsub("^([-+:])(\\s|$|-)", "\\\\\\1\\2", lines)
+  # > quote and # heading, with or without a space after
+  gsub("^([>#])", "\\\\\\1", lines)
 }
 
 apa_md_cell_lines <- function(cell) {
@@ -105,7 +129,7 @@ apa_md_group_requirement <- function(plan, font_size = NULL) {
     if (identical(row$type, "group")) {
       md <- apa_md_escape(apa_md_cell_lines(row$label))
       md <- apa_md_style_span(md, font_size)
-      req <- max(req, nchar(md))
+      req <- max(req, apa_md_width(md))
     }
   }
   req
@@ -173,7 +197,7 @@ apa_md_span_widen <- function(plan, w, pad = 2L, font_size = NULL, rules = TRUE)
         md <- apa_md_escape(apa_md_cell_lines(cell$rt))
         md <- apa_md_style_span(md, font_size)
         if (rules) md <- apa_md_rule_div(md)
-        need <- max(nchar(md)) + pad
+        need <- max(apa_md_width(md)) + pad
         to <- at + span - 1L
         have <- sum(w[at:to]) + (span - 1L)
         if (need > have) w <- apa_md_widen_range(w, at, to, need - have)
@@ -190,7 +214,7 @@ apa_md_widths <- function(plan, pad = 2L, font_size = NULL, rules = TRUE) {
   markup <- integer(n)
   floor_w <- integer(n)
   bump <- function(j, cell) {
-    rendered[j] <<- max(rendered[j], max(nchar(apa_md_plain_lines(cell))))
+    rendered[j] <<- max(rendered[j], max(apa_md_width(apa_md_plain_lines(cell))))
     # `markup` (escaped text only) drives the PROPORTIONAL scale `s` below:
     # escaping overhead (e.g. "|" -> "\|") grows
     # roughly with the content, so a single ratio applied to every column is
@@ -211,9 +235,9 @@ apa_md_widths <- function(plan, pad = 2L, font_size = NULL, rules = TRUE) {
     # is, and that overhead is measured separately by apa_md_span_widen()
     # below), so this needs no rule-div branch.
     esc <- apa_md_escape(apa_md_cell_lines(cell))
-    markup[j]  <<- max(markup[j], max(nchar(esc)))
+    markup[j]  <<- max(markup[j], max(apa_md_width(esc)))
     styled <- apa_md_style_span(esc, font_size)
-    floor_w[j] <<- max(floor_w[j], max(nchar(styled)))
+    floor_w[j] <<- max(floor_w[j], max(apa_md_width(styled)))
   }
   # Every header row, not only the last, and only its `span == 1` cells --
   # a `span > 1` cell is a spanner label, budgeted across its whole range by
@@ -277,7 +301,7 @@ apa_md_widths <- function(plan, pad = 2L, font_size = NULL, rules = TRUE) {
 # Pad to an exact character count. NEVER formatC(): it measures the escaped
 # representation, so a string holding backslashes -- which markdown escaping
 # produces constantly -- is padded short and the whole table collapses.
-apa_md_pad <- function(txt, k) paste0(txt, strrep(" ", max(0L, k - nchar(txt))))
+apa_md_pad <- function(txt, k) paste0(txt, strrep(" ", max(0L, k - apa_md_width(txt))))
 
 apa_md_rule <- function(w, ch) {
   paste0("+", paste(vapply(w, function(k) strrep(ch, k), character(1)),
@@ -333,7 +357,7 @@ apa_md_row <- function(cells_md, spans, w) {
 }
 
 # A font-size selection: wrap every non-blank cell LINE in a bracketed span
-# naming the matching Word character style (see Step 4's ApaTable10..6
+# naming the matching Word character style (see the ApaTable10..6
 # styles below), one span per line so a hard-broken multi-line cell (a
 # stacked r / CI / p cell) carries the style on each of its lines rather
 # than only the first. A blank line (e.g. a spanner row's uncovered filler

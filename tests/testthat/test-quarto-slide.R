@@ -281,17 +281,17 @@ test_that("the blocks regression table is WIDER by one column", {
 
 test_that("BOTH regression tables are WIDTH-bound, at the measured sizes", {
   # THE REGRESSION TEST FOR THE WRAP CAP. The height constraint alone
-  # returns 48.7px for the single-block table, whose wrap cap is 23.2px --
+  # returns 48.7px for the single-block table, whose wrap cap is 24.0px --
   # a slide overflowing by more than double, silently. If someone deletes
   # the wrap cap, these two numbers are what catches it.
-  # Tolerance 0.001: the model reproduces these to four decimal places. A
-  # looser 0.02 is loose enough to let a genuine defect (the
-  # APA_SLIDE_ROW_FACTOR / APA_SLIDE_LINE_FACTOR transposition caught by
-  # mutation testing, see below) slip through on a neighbouring test by
-  # coincidence.
+  # Pinned to four decimal places. testthat's tolerance is relative, so
+  # 1e-5 here allows about 0.0002 pt. A loose tolerance is enough to let a
+  # genuine defect (the APA_SLIDE_ROW_FACTOR / APA_SLIDE_LINE_FACTOR
+  # transposition caught by mutation testing, see below) slip through on a
+  # neighbouring test by coincidence.
   p <- reg_plans()
-  expect_equal(apa_slide_font_pt(p$single), 17.41, tolerance = 0.001)
-  expect_equal(apa_slide_font_pt(p$blocks), 14.60, tolerance = 0.001)
+  expect_equal(apa_slide_font_pt(p$single), 18.0258, tolerance = 1e-5)
+  expect_equal(apa_slide_font_pt(p$blocks), 14.9201, tolerance = 1e-5)
 })
 
 test_that("a tall narrow table is HEIGHT-bound -- both constraints can bind", {
@@ -399,8 +399,8 @@ test_that("the wrap cap is not blind to spanner labels", {
   # moved -- a wrong spanner measurement would change every table's width,
   # not only the spanner ones.
   p <- reg_plans()
-  expect_equal(apa_slide_font_pt(p$single), 17.41, tolerance = 0.001)
-  expect_equal(apa_slide_font_pt(p$blocks), 14.60, tolerance = 0.001)
+  expect_equal(apa_slide_font_pt(p$single), 18.0258, tolerance = 1e-5)
+  expect_equal(apa_slide_font_pt(p$blocks), 14.9201, tolerance = 1e-5)
 })
 
 test_that("an explicit font.size is honoured EXACTLY and bypasses both constraints", {
@@ -462,9 +462,8 @@ test_that("an exact fractional size survives into the CSS", {
   # and a whole number must not gain a spurious decimal
   expect_match(apa_slide_size_wrap("B", 12), "font-size: 12pt;", fixed = TRUE)
   # ... and a continuous ladder size is ROUNDED, not written at full
-  # precision. The blocks regression table's real size is
-  # 1008/(0.370*104 + 1.33*10)*0.75 = 14.600258..., and format()'s default
-  # 7 significant digits would put `font-size: 14.60026pt` in the deck.
+  # precision. A size such as 14.600258 would otherwise go into the deck
+  # as `font-size: 14.60026pt` (format()'s default 7 significant digits).
   expect_match(apa_slide_size_wrap("B", 14.600258), "font-size: 14.6pt;",
                fixed = TRUE)
 })

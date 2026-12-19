@@ -354,3 +354,67 @@ test_that("apa.afex.table filename defaults to NA like every other builder (docs
           expect_true(file.exists("afex.docx"))
      })
 })
+
+test_that("generalized eta-squared follows the fitted object's observed factors", {
+     skip_if_not_installed("afex")
+     data(obk.long, package = "afex", envir = environment())
+     fit_obs <- suppressMessages(afex::aov_ez("id", "value", obk.long,
+          between = c("treatment", "gender"), within = c("phase", "hour"),
+          observed = "gender"))
+     fit_none <- suppressMessages(afex::aov_ez("id", "value", obk.long,
+          between = c("treatment", "gender"), within = c("phase", "hour")))
+     fmt <- function(x) sub("^0", "", sprintf("%.2f", x))
+     # afex's own table for each fit is the reference
+     expect_identical(apa.afex.table(fit_obs)$table_body$ges,
+                      fmt(fit_obs$anova_table$ges))
+     expect_identical(apa.afex.table(fit_none)$table_body$ges,
+                      fmt(fit_none$anova_table$ges))
+     # and the two differ, so the first check can tell them apart
+     expect_false(identical(fit_obs$anova_table$ges, fit_none$anova_table$ges))
+})
+
+test_that("a session set to partial eta-squared still gives the ges table", {
+     skip_if_not_installed("afex")
+     data(obk.long, package = "afex", envir = environment())
+     fit <- suppressMessages(afex::aov_ez("id", "value", obk.long,
+          between = "treatment", within = "phase", fun_aggregate = mean))
+     old <- afex::afex_options("es_aov")
+     afex::afex_options(es_aov = "pes")
+     withr::defer(afex::afex_options(es_aov = old))
+     tbl <- apa.afex.table(fit)
+     expect_identical(tbl$table_body$ges,
+                      sub("^0", "", sprintf("%.2f", fit$anova_table$ges)))
+})
+
+test_that("with no correction the note does not mention a correction", {
+     skip_if_not_installed("afex")
+     data(obk.long, package = "afex", envir = environment())
+     fit <- suppressMessages(afex::aov_ez("id", "value", obk.long,
+          within = c("phase", "hour"), fun_aggregate = mean))
+     none <- apa.afex.table(fit, correction = "none")
+     expect_match(none$table_note, "assumed sphericity", fixed = TRUE)
+     expect_no_match(none$table_note, "incorporate this correction", fixed = TRUE)
+     expect_no_match(none$latex.table.note, "incorporate this correction", fixed = TRUE)
+     # the note in saved and rendered tables says it too
+     spec_note <- paste(vapply(none$spec$notes, as_plaintext, ""), collapse = " ")
+     expect_match(spec_note, "p-values based on assumed sphericity.", fixed = TRUE)
+     gg <- apa.afex.table(fit, correction = "GG")
+     gg_note <- paste(vapply(gg$spec$notes, as_plaintext, ""), collapse = " ")
+     expect_no_match(gg_note, "assumed sphericity", fixed = TRUE)
+     expect_match(gg$table_note, "incorporate this correction", fixed = TRUE)
+     expect_match(gg$latex.table.note, "incorporate this correction", fixed = TRUE)
+})
+
+test_that("a blank, NA or NULL title gives the default title on the console too", {
+     skip_if_not_installed("afex")
+     data(obk.long, package = "afex", envir = environment())
+     fit <- suppressMessages(afex::aov_ez("id", "value", obk.long,
+          between = "treatment", fun_aggregate = mean))
+     for (t in list(NA, NULL, "  ", "")) {
+          tb <- apa.afex.table(fit, table.title = t)
+          expect_match(tb$table_title, "ANOVA Results", fixed = TRUE)
+          expect_identical(as_plaintext(tb$spec$title), "ANOVA Results")
+     }
+     tb <- apa.afex.table(fit, table.title = " My Title ")
+     expect_identical(tb$table_title, "My Title")
+})

@@ -16,8 +16,10 @@
 }
 \description{
 Renders a render-agnostic table spec as plain text: "Table N" (when a number
-is set), the flattened title, a fixed-width body (multi-line cells stacked on
-continuation rows), then notes prefixed with "Note. ".
+is set), the flattened title, the spanners above the column labels, a
+fixed-width body (multi-line cells stacked on continuation rows) with each
+row group's label before its rows, then the notes, the first prefixed with
+"Note. ".
 }
 \examples{
 spec <- apa.cor.table(data = attitude)$spec

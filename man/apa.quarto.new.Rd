@@ -94,7 +94,7 @@ in table numbering and in where the note of a long table lands. If you have alre
 
 Sending a coauthor or reviewer the whole project folder carries
 \code{_extensions/} with it, so they do nothing extra. Sending only the
-\code{.qmd} file does not: they must run \code{apa.quarto.setup()} in
+\code{.qmd} file does not: they must run \code{apa.quarto.setup(path = ".")} in
 that folder themselves before rendering, because with the extension
 folder absent, Quarto fails before any R code runs.
 }

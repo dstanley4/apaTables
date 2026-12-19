@@ -192,8 +192,10 @@ aov_build_spec <- function(latex_body, conf_level, table_title, table_number, la
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -284,12 +286,14 @@ aov_build_spec <- function(latex_body, conf_level, table_title, table_number, la
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -390,6 +394,17 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
      if (apa_model_has_offset(lm_output)) {
           stop("apa.aov.table() does not support models with an offset (an offset() term, or the offset argument of lm()); fit the model without it.", call. = FALSE)
      }
+     # car::Anova() computes Type II tests for such a model by comparing
+     # models, but stops on Type III ones; name the cause for Type III.
+     aliased <- apa_aliased_terms(lm_output)
+     if (length(aliased) && (identical(as.character(type), "3") || identical(as.character(type), "III"))) {
+          stop(sprintf(paste0("apa.aov.table() cannot compute Type III tests for this model: lm() could ",
+                              "not estimate %s (the coefficient is NA). This happens when a combination ",
+                              "of factor levels has no cases, or when one predictor is an exact ",
+                              "combination of others. Type II tests (type = 2) can be computed for ",
+                              "such a model."),
+                       paste(aliased, collapse = ", ")), call. = FALSE)
+     }
 
      # the outcome name comes from the formula, which a model fitted with
      # model = FALSE still carries
@@ -422,7 +437,6 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
           table_out$Predictor[num_rows] <- "Error"
      }
 
-     ss_total <- sum(table_out$SS[start_row:num_rows])
      ss_error <- table_out$SS[num_rows]
 
      df_error <- table_out$df[num_rows]
@@ -434,8 +448,9 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
           ss_effect <- table_out$SS[i]
           MSvalue[i] <- table_out$SS[i]/table_out$df[i]
           partial_eta_sq[i] <- ss_effect / (ss_effect + ss_error)
-          LL_partial_eta_sq[i] <- get.ci.partial.eta.squared(F.value=table_out$Fvalue[i], df1=table_out$df[i],df2=df_error,conf.level = conf_level)$LL
-          UL_partial_eta_sq[i] <- get.ci.partial.eta.squared(F.value=table_out$Fvalue[i], df1=table_out$df[i],df2=df_error,conf.level = conf_level)$UL
+          ci <- get.ci.partial.eta.squared(F.value=table_out$Fvalue[i], df1=table_out$df[i],df2=df_error,conf.level = conf_level)
+          LL_partial_eta_sq[i] <- ci$LL
+          UL_partial_eta_sq[i] <- ci$UL
      }
      MSvalue[1] <- table_out$SS[1]/table_out$df[1]
      MSvalue[num_rows] <- table_out$SS[num_rows]/table_out$df[num_rows]
@@ -443,26 +458,30 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
 
      Predictor <- table_out$Predictor
      Predictor <- gsub(":"," x ", Predictor)
-     SSvalue   <- sprintf("%1.2f",table_out$SS)
-     MSvalue   <- sprintf("%1.2f",MSvalue)
-     Fvalue    <- sprintf("%1.2f",table_out$Fvalue)
+     SSvalue   <- apa_num(table_out$SS, 2)
+     MSvalue   <- apa_num(MSvalue, 2)
+     Fvalue    <- apa_num(table_out$Fvalue, 2)
      df        <- table_out$df
-     p         <- sprintf("%1.3f",table_out$pvalue)
+     p         <- apa_num(table_out$pvalue, 3)
      p         <- strip.leading.zero(p)
-     idp0 <- p == ".000"
+     # Any p below .001 prints as <.001. Testing the rounded text instead
+     # missed p from .0005 up to .001, which rounds to .001.
+     idp0 <- !is.na(table_out$pvalue) & table_out$pvalue < .001
      p[idp0] <- "<.001"
 
 
 
-     partial_eta_sq    <- strip.leading.zero(sprintf("%1.2f",partial_eta_sq))
-     partial_eta_sq_LL <- strip.leading.zero(sprintf("%1.2f",LL_partial_eta_sq))
-     partial_eta_sq_UL <- strip.leading.zero(sprintf("%1.2f",UL_partial_eta_sq))
+     partial_eta_sq    <- strip.leading.zero(apa_num(partial_eta_sq, 2))
+     partial_eta_sq_LL <- strip.leading.zero(apa_num(LL_partial_eta_sq, 2))
+     partial_eta_sq_UL <- strip.leading.zero(apa_num(UL_partial_eta_sq, 2))
 
      partial_eta_sq_CI <- rep("", num_rows)
      for (i in start_row:(num_rows-1)) {
           partial_eta_sq_CI[i] <- sprintf("[%s, %s]",partial_eta_sq_LL[i],partial_eta_sq_UL[i])
      }
 
+     # as text without scientific notation (100000, not 1e+05)
+     df <- sprintf("%.0f", df)
      table_out <- cbind(Predictor,SSvalue,df,MSvalue,Fvalue,p,partial_eta_sq, partial_eta_sq_CI)
      table_out <- data.frame(table_out,stringsAsFactors = FALSE)
      table_out[table_out=="NA"] <- ""
@@ -483,7 +502,6 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
      # unify on this, the shorter form.
      table_title <- sprintf("ANOVA Results for %s\n",apa_name_to_title(dv_name))
      table_body  <- table_out_txt
-     table_note  <- sprintf("Note: Values in square brackets indicate the bounds of the %1.0f%% confidence interval for partial eta-squared",conf_level*100)
      table_note <- "Note. SS = Sum of squares. df = degrees of freedom. MS = mean square. CI indicates the confidence interval for partial eta-squared."
 
      tbl_console <- list(table_number = table_number,
@@ -509,7 +527,7 @@ apa.aov.table<-function(lm_output,filename=NA,table.number=1, conf.level=.90,typ
      # meta$table.type, which is what the type-to-builder map in R/quarto.R
      # keys on -- anyone who reasonably assumes the two are the same field
      # must get a value the map has an entry for. "aovstats" existed only on
-     # the unreleased v3 line (the released predecessor to 4.0.0 is 2.0.8), so
+     # the unreleased v3 line (the released predecessors to 4.0.0 are 2.0.8 and 2.0.9), so
      # no user code relies on it. Nothing in R/ reads this field; it only
      # reports what the object is.
      tbl_console$table.type      <- "aov"

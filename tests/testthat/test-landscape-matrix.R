@@ -113,6 +113,7 @@ test_that("the chunk option beats the argument at the real Quarto call sites, no
   expect_identical(captured_latex, FALSE)   # chunk's FALSE won, not the argument's TRUE
 
   captured_md <- "unset"
+  testthat::local_mocked_bindings(apa_quarto_docx_target = function() TRUE)
   testthat::local_mocked_bindings(
     apa_layout_decide = function(plan, geom = NULL, geom_landscape = NULL,
                                  landscape = NA, can_execute_rotation = TRUE,
@@ -171,12 +172,11 @@ test_that("the rotation threshold comes from paper, not a literal", {
 })
 
 test_that("the ROTATED threshold also comes from paper", {
-     # apa.reg.table() with two blocks measures 10.23 in -- inside the
-     # rotated-page gap (US 10.00 / A4 10.69 in). Rotated on both papers;
-     # shrunk on US (exceeds 10.00), full size on A4 (fits under 10.69). A
-     # shipped example, not a constructed table.
-     tb <- apa.reg.table(lm(sales ~ adverts, data = album),
-                         lm(sales ~ adverts + airplay + attract, data = album))
+     # A table inside the rotated-page gap (US 10.00 / A4 10.69 in), built by
+     # band_table_10_00_to_10_69() in helper-landscape.R. Rotated on both
+     # papers; shrunk on US (exceeds 10.00), full size on A4 (fits under
+     # 10.69).
+     tb <- band_table_10_00_to_10_69()
      ft <- apaTables:::apa_flextable(tb)
      w  <- flextable::flextable_dim(ft)$widths
      expect_gt(w, apaTables:::apa_usable_width(TRUE, "us"))   # 10.00 -> shrunk
@@ -191,7 +191,7 @@ test_that("the ROTATED threshold also comes from paper", {
      expect_equal(sect_orient(f_a4), "landscape")
 
      # The US copy was shrunk to fit the 10.00 in rotated budget; the A4 copy,
-     # under the wider 10.69 in budget, was left at its natural 10.23 in --
+     # under the wider 10.69 in budget, was left at its natural width --
      # the discriminating half of the claim that this table's *contents*,
      # not just its rotation, differ by paper.
      xml_us <- apa_docx_document_xml(f_us)

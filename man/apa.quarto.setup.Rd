@@ -4,32 +4,42 @@
 \alias{apa.quarto.setup}
 \title{Install or repair the apaquarto extension in a project}
 \usage{
-apa.quarto.setup(path = ".", auto = TRUE, force = FALSE)
+apa.quarto.setup(path, auto = TRUE, force = FALSE)
 }
 \arguments{
-\item{path}{Project folder. Defaults to the current directory. During a
-render, if this folder has no copy of the extension, the copy in a
-parent folder of the same Quarto project is used instead (Quarto finds
-extensions there too). \code{apa.quarto.setup()} never changes a folder
-above the project folder (the one with \code{_quarto.yml}), and outside
-a Quarto project it changes only the folder given here.}
+\item{path}{Project folder. There is no default: the function writes
+files, so it is told where; \code{path = "."} is the folder R is working
+in. During a render a call with no \code{path} uses the folder of the
+document, so a document written by an earlier version, which calls
+\code{apa.quarto.setup()} with nothing in it, still renders. During a
+  render, if this folder has no copy of the extension, the copy in a
+  parent folder of the same Quarto project is used instead (Quarto finds
+  extensions there too). \code{apa.quarto.setup()} never changes a folder
+  above the project folder (the one with \code{_quarto.yml}), and outside
+  a Quarto project it changes only the folder given here.}
 
 \item{auto}{Replace a copy that is not ours (the standard apaquarto, or one
 restored by \code{quarto update})? Defaults to \code{TRUE}.}
 
-\item{force}{Overwrite a copy that IS ours but has been edited locally?
-Defaults to \code{FALSE}, so your own edits survive.}
+\item{force}{Overwrite a copy that IS ours, of the same version, but has
+been edited locally? Defaults to \code{FALSE}, so your own edits survive
+until apaTables itself is updated: the next \code{apa.quarto.setup()}
+after an update replaces every file apaTables ships, edited or not.
+Files you added to the folder are always kept.}
 }
 \value{
 Invisibly, a list with \code{action}, \code{version}, \code{found}
-  and \code{path}.
+  and \code{path}. During a render, an update that cannot be made (a
+  read-only file, a linked folder) does not stop the render: it gives a
+  warning, \code{action} is \code{"failed"}, and the document is rendered
+  with the copy already in the project.
 }
 \description{
 You already have a project folder, and you want apaTables tables to come
 out APA-formatted when the documents in it render. Run this once, in the R
 console, from that folder:
 
-\preformatted{apa.quarto.setup()}
+\preformatted{apa.quarto.setup(path = ".")}
 
 It puts the apaquarto extension into an \code{_extensions} folder beside
 your document. \strong{What gets installed is not the standard apaquarto
@@ -39,7 +49,7 @@ exists at all. Running \code{quarto add} or
 \code{quarto update} in a project silently replaces the tested copy with
 the standard one -- while reporting \code{[No Change]} -- which brings
 back bugs in table numbering and in where the note of a long table lands.
-Running \code{apa.quarto.setup()} again puts the tested copy back.
+Running \code{apa.quarto.setup(path = ".")} again puts the tested copy back.
 
 It is safe to run at any time: on a project that is already correct it does
 nothing and says nothing. When it does repair something during a render,
@@ -58,7 +68,7 @@ the R console, from the folder that contains -- or will contain -- your
 \code{.qmd} document:
 
 \preformatted{library(apaTables)
-apa.quarto.setup()}
+apa.quarto.setup(path = ".")}
 
 This puts an \code{_extensions/wjschne/apaquarto} folder next to your
 document, and the YAML header -- the settings block between \code{---}
@@ -85,11 +95,11 @@ project is already correct, it does nothing and says nothing. Do
 folders: both commands silently replace the patched copy with the plain, unpatched
 extension, while reporting \code{[No Change]}. That reintroduces bugs in
 table numbering and in where the note of a long table lands. If you have already run one of those commands, running
-\code{apa.quarto.setup()} again puts the tested copy back.
+\code{apa.quarto.setup(path = ".")} again puts the tested copy back.
 
 Sending a coauthor or reviewer the whole project folder carries
 \code{_extensions/} with it, so they do nothing extra. Sending only the
-\code{.qmd} file does not: they must run \code{apa.quarto.setup()} in
+\code{.qmd} file does not: they must run \code{apa.quarto.setup(path = ".")} in
 that folder themselves before rendering, because with the extension
 folder absent, Quarto fails before any R code runs, so nothing can
 repair itself automatically.

@@ -203,13 +203,9 @@ test_that("a Type II table does not depend on the contrasts", {
      withr::local_options(contrasts = c("contr.treatment", "contr.poly"))
      t2 <- apa.aov.table(lm(attractiveness ~ gender * alcohol, data = goggles),
                          type = 2)
-     # The interaction SS is exactly 1978.125, so the last printed digit is
-     # a floating-point coin flip between codings; compare SS and MS as
-     # numbers, everything else as printed.
-     cols <- c("Predictor", "df", "F", "p", "partial_eta2", "CI_90_partial_eta2")
-     expect_identical(t2$table_body[cols], ref$table_body[cols])
-     ss_gap <- abs(as.numeric(t2$table_body$SS) - as.numeric(ref$table_body$SS))
-     expect_true(all(ss_gap < 0.011))
+     # the interaction SS is exactly 1978.125: it prints 1978.13 whichever
+     # coding the arithmetic went through
+     expect_identical(t2$table_body, ref$table_body)
 })
 
 test_that("only Type III is refitted, whichever way the type is written", {
@@ -335,3 +331,13 @@ test_that("a Type III table from a model fitted with model = FALSE names that ca
      expect_identical(fixed$table_body$F[fixed$table_body$Predictor == "alcohol"], "20.07")
 })
 
+
+test_that("an empty cell is named, not left to car's error", {
+  ge <- goggles[!(goggles$gender == "Male" & goggles$alcohol == "4 Pints"), ]
+  m <- lm(attractiveness ~ gender * alcohol, data = ge)
+  expect_error(apa.aov.table(m), "cannot compute Type III tests for this model: lm() could not estimate",
+               fixed = TRUE)
+  # Type II tests can be computed for such a design (car::Anova compares models)
+  t2 <- suppressMessages(apa.aov.table(m, type = 2))
+  expect_s3_class(t2, "apa_table")
+})

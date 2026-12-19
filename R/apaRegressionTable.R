@@ -65,13 +65,14 @@
 #' confidence intervals on proportion-of-variance values. The interval is
 #' symmetric and, for a small effect, can extend below 0; the limits are
 #' held to the range 0 to 1, so a lower limit can print as .00 where the
-#' formula gave a negative value.
+#' formula gave a negative value. Near zero the interval can also be very
+#' narrow, even [.00, .00]; that reflects the approximation, not precision
+#' in the estimate.
 #'
 #' The confidence interval for R-squared -- and, when a model has a single
 #' predictor, the interval for the semi-partial correlation squared of
-#' that predictor, which then equals R-squared -- is computed by
-#' \code{MBESS::ci.R2()} using the noncentral F distribution for fixed
-#' predictors.
+#' that predictor, which then equals R-squared -- is computed from the
+#' noncentral F distribution for fixed predictors (Steiger & Fouladi, 1992).
 #'
 #' The confidence interval for b is the one \code{\link[stats]{confint}}
 #' gives. The interval for beta is that interval rescaled by the ratio of
@@ -92,7 +93,8 @@
 #' An unordered categorical predictor is shown with each level compared with
 #' the first level (the default coding in R), so the rows are labeled by
 #' level, such as \code{factor(cyl)6}. This holds even when
-#' \code{options(contrasts = c("contr.sum", "contr.poly"))} was set before
+#' \code{options(contrasts = c("contr.sum", "contr.poly"))}, or any other
+#' session-wide contrasts line such as \code{contr.helmert}, was set before
 #' the model was fitted, as is common for an ANOVA: \code{apa.reg.table()}
 #' fits the model again with the default coding, which gives the same fit
 #' and R-squared. Coding chosen for one model -- in
@@ -132,8 +134,10 @@
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -218,12 +222,14 @@
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -267,8 +273,6 @@
 #' Algina, J., Keselman, H. J., & Penfield, R. J. (2008). Note on a confidence interval for the squared semipartial correlation coefficient. Educational and Psychological Measurement, 68(5), 734-741.
 #'
 #' Jones, J. A., & Waller, N. G. (2013). Computing confidence intervals for standardized regression coefficients. Psychological Methods, 18(4), 435-453.
-#'
-#' Kelley, K. (2007). Constructing confidence intervals for standardized effect sizes: Theory, application, and implementation. Journal of Statistical Software, 20(8), 1-24.
 #'
 #' Steiger, J. H., & Fouladi, R. T. (1992). R2: A computer program for interval estimation, power calculation, and hypothesis testing for the squared multiple correlation. Behavior Research Methods, Instruments, & Computers, 24, 581-582.
 #'
@@ -356,6 +360,15 @@ apa.reg.table<-function(...,filename=NA,table.number=1, prop.var.conf.level = .9
      for (i in seq_len(L)) {
           apa_check_lm("apa.reg.table", regression_results_list[[i]], model_label(i),
                        allow_aov = FALSE)
+          aliased <- apa_aliased_terms(regression_results_list[[i]])
+          if (length(aliased)) {
+               stop(sprintf(paste0("apa.reg.table() cannot show %s: lm() could not estimate %s ",
+                                   "(the coefficient is NA) because %s an exact combination of other ",
+                                   "predictors in the model. Leave %s out of the model and fit it again."),
+                            model_label(i), paste(aliased, collapse = ", "),
+                            if (length(aliased) == 1) "it is" else "each is",
+                            if (length(aliased) == 1) "it" else "them"), call. = FALSE)
+          }
           cur_terms <- stats::terms(regression_results_list[[i]])
           if (length(attr(cur_terms, "term.labels")) == 0) {
                stop(sprintf("apa.reg.table() needs at least one predictor in each model, but %s has none.",
@@ -373,6 +386,14 @@ apa.reg.table<-function(...,filename=NA,table.number=1, prop.var.conf.level = .9
           if (is.null(regression_results_list[[i]]$model)) {
                stop(sprintf("apa.reg.table() needs the data stored in the model, but %s was fitted with model = FALSE; fit it again without model = FALSE.",
                             model_label(i)), call. = FALSE)
+          }
+          # lm() accepts a TRUE/FALSE criterion; the r column (cor.test())
+          # does not
+          y <- stats::model.response(regression_results_list[[i]]$model)
+          if (is.logical(y)) {
+               crit <- colnames(regression_results_list[[i]]$model)[1]
+               stop(sprintf("apa.reg.table() needs a numeric criterion, but %s is TRUE/FALSE values; convert it with as.numeric(%s) and fit the model again.",
+                            crit, crit), call. = FALSE)
           }
      }
      # A categorical predictor is shown with each level compared with the
@@ -580,13 +601,7 @@ apa.reg.table<-function(...,filename=NA,table.number=1, prop.var.conf.level = .9
 
 
 
-     if (is_multiple_blocks == TRUE) {
-          table_title <- sprintf("Hierarchical Multiple Regression Predicting %s\n",    apa_name_to_title(first_title_criterion))
-          table_title_latex <- sprintf("Hierarchical Multiple Regression Predicting %s",apa_name_to_title(first_title_criterion))
-     } else {
-          table_title <- sprintf("Regression Predicting %s\n",    apa_name_to_title(first_title_criterion))
-          table_title_latex <- sprintf("Regression Predicting %s",apa_name_to_title(first_title_criterion))
-     }
+     table_title_latex <- sub("\n$", "", table_title)
 
      reg_spec <- reg_build_spec(spec_source_df, prop_var_conf_level, n_size,
                                 table_title_latex, table_number,
@@ -661,33 +676,21 @@ apa_single_block<-function(cur_blk,is_random_predictors, prop_var_conf_level) {
 
      prop_var_conf_level_str <- sprintf("%g", round(prop_var_conf_level*100))
 
-     # Defensive: MBESS::conf.limits.nct() runs options(warn = -1) in its
-     # own scope and never restores it, which silences every warning for
-     # the rest of the session (or the rest of a Quarto render). As of
-     # MBESS 5.0.0 ci.R2() routes through conf.limits.ncf(), which does
-     # not reach nct() and leaves the option alone -- but DESCRIPTION
-     # pins no MBESS version and that internal routing is not part of
-     # MBESS's documented interface, so guard here too. Restore the
-     # caller's setting when this function exits, including on error, and
-     # again right after the call so later warnings here still show.
-     old_warn_option <- getOption("warn")
-     on.exit(options(warn = old_warn_option), add = TRUE)
-     R2CI <- MBESS::ci.R2(R2=R2,df.1=df1,df.2=df2,Random.Predictors = is_random_predictors, conf.level = prop_var_conf_level)
-     options(warn = old_warn_option)
-     R2LL <- R2CI$Lower.Conf.Limit.R2
-     R2UL <- R2CI$Upper.Conf.Limit.R2
+     R2CI <- get_R2_ci(R2=R2, df1=df1, df2=df2, conf_level=prop_var_conf_level, random_predictors=is_random_predictors)
+     R2LL <- R2CI$LL
+     R2UL <- R2CI$UL
 
 
 
-     R2_txt     <- strip.leading.zero(add.sig.stars(sprintf("%1.3f",R2),R2_pvalue))
-     R2LL_txt   <- strip.leading.zero(sprintf("%1.2f",R2LL))
-     R2UL_txt   <- strip.leading.zero(sprintf("%1.2f",R2UL))
+     R2_txt     <- strip.leading.zero(add.sig.stars(apa_num(R2, 3),R2_pvalue))
+     R2LL_txt   <- strip.leading.zero(apa_num(R2LL, 2))
+     R2UL_txt   <- strip.leading.zero(apa_num(R2UL, 2))
 
      model_summary_txt    <- sprintf("R2 = %s",R2_txt)
-     model_summary_CI_txt <- sprintf("%s%% CI[%s,%s]",prop_var_conf_level_str, R2LL_txt,R2UL_txt)
+     model_summary_CI_txt <- sprintf("%s%% CI [%s, %s]",prop_var_conf_level_str, R2LL_txt,R2UL_txt)
 
      model_summary_latex    <- sprintf("$R^2$ = %s",R2_txt)
-     model_summary_CI_latex <- sprintf("%s\\%% CI[%s,%s]",prop_var_conf_level_str, R2LL_txt,R2UL_txt)
+     model_summary_CI_latex <- sprintf("%s\\%% CI [%s, %s]",prop_var_conf_level_str, R2LL_txt,R2UL_txt)
 
      #Add b-weight CI's
      b_CI <- confint(cur_blk) #uses .95 confidence by default
@@ -798,19 +801,20 @@ apa_single_block<-function(cur_blk,is_random_predictors, prop_var_conf_level) {
 
      model_details         <- model_details_extended[,1,drop=FALSE]
 
-     model_details$b       <- add.sig.stars(sprintf("%1.2f",model_details_extended$b), model_details_extended$p)
+     model_details$b       <- add.sig.stars(apa_num(model_details_extended$b, 2), model_details_extended$p)
      model_details$b_CI    <- CIb_str
 
      if (calculate_beta==TRUE) {
-          model_details$beta     <- sprintf("%1.2f",model_details_extended$beta)
+          model_details$beta     <- apa_num(model_details_extended$beta, 2)
           model_details$beta[1]  <- ""
 
           model_details$beta_CI    <- CIbeta_str
           model_details$beta_CI[1] <- ""
      }
 
-     model_details$sr2     <- strip.leading.zero(sprintf("%1.2f", model_details_extended$sr2))
-     model_details$sr2    <- add.sig.stars(model_details$sr2, model_details_extended$p)
+     # No stars on sr2: its test is the t test of b (F = t^2), so the star on
+     # b in the same row already marks it, as for beta; the note says so.
+     model_details$sr2     <- strip.leading.zero(apa_num(model_details_extended$sr2, 2))
      model_details$sr2[1]  <- ""
      model_details$sr2_CI     <- CIsr2_str
      model_details$sr2_CI[1]  <- ""
@@ -823,7 +827,7 @@ apa_single_block<-function(cur_blk,is_random_predictors, prop_var_conf_level) {
 
      if (calculate_cor==TRUE) {
 
-          model_details$r     <- strip.leading.zero(add.sig.stars(sprintf("%1.2f",model_details_extended$r), model_details_extended$r_pvalue)) #intercept row issue
+          model_details$r     <- strip.leading.zero(add.sig.stars(apa_num(model_details_extended$r, 2), model_details_extended$r_pvalue)) #intercept row issue
           model_details$r[1]  <- ""
 
           product_rows <- is_product_row(model_details$predictor, term_coef_names(cur_blk))
@@ -902,11 +906,11 @@ output_txt_name <- function(column_name) {
             b_CI = "b_95%_CI",
             beta = "beta",
             beta_CI ="beta_95%_CI",
-            sr2="Unique_R2",
-            sr2_CI ="Unique_XX%_CI",
+            sr2="sr2",
+            sr2_CI ="sr2_XX%_CI",
             r="r",
             summary="Fit",
-            difference="Delta_Fit")
+            difference="Difference")
 }
 
 get_txt_column_names <- function(df) {
@@ -937,23 +941,34 @@ output_column_width <- function(column_name) {
 
 get_reg_table_note_txt <- function(calculate_cor,calculate_beta, n_size) {
 
-     table_note <- paste0(sprintf("Note. N = %g. b = unstandardized regression weight. ", n_size),
+     table_note <- paste0(sprintf("Note. N = %.0f. b = unstandardized regression weight. ", n_size),
                           if (calculate_beta) "beta = standardized regression weight. " else "",
-                          "Unique R2 = semipartial correlation squared. ",
+                          "sr2 = semipartial correlation squared (the unique R2 for that predictor). ",
                           if (calculate_cor) "r = zero-order correlation. " else "",
-                          "CI = confidence interval.  \n* indicates p < .05. ** indicates p < .01.\n")
+                          "CI = confidence interval. ",
+                          reg_note_significance_txt(calculate_beta),
+                          " \n* indicates p < .05. ** indicates p < .01.\n")
 
      return(table_note)
 
 }
 
 
+# The sentence telling the reader that the star on b also covers beta and
+# sr2 (one t test), so those two columns carry no stars of their own.
+reg_note_significance_txt <- function(has_beta) {
+     if (has_beta) "A significant b indicates that beta and sr2 are also significant."
+     else "A significant b indicates that sr2 is also significant."
+}
+
 get_reg_table_note_latex <- function(calculate_cor,calculate_beta, n_size) {
-     table_note <- paste0(sprintf("\\\\textit{Note}. $N$ = %g. $b$ = unstandardized regression weight. ", n_size),
+     table_note <- paste0(sprintf("\\\\textit{Note}. $N$ = %.0f. $b$ = unstandardized regression weight. ", n_size),
                           if (calculate_beta) "$beta$ = standardized regression weight. " else "",
-                          "Unique $R^2$ = semipartial correlation squared. ",
+                          "$sr^2$ = semipartial correlation squared (the unique $R^2$ for that predictor). ",
                           if (calculate_cor) "$r$ = zero-order correlation. " else "",
-                          "CI = confidence interval. \\\\newline  * indicates $p$ < .05. ** indicates $p$ < .01.")
+                          "CI = confidence interval. ",
+                          if (calculate_beta) "A significant $b$ indicates that $beta$ and $sr^2$ are also significant. " else "A significant $b$ indicates that $sr^2$ is also significant. ",
+                          "\\\\newline  * indicates $p$ < .05. ** indicates $p$ < .01.")
      return(table_note)
 }
 
@@ -973,7 +988,7 @@ get_delta_R2_blocks <- function(blk2,blk1,summary2,summary1,n, prop_var_conf_lev
      deltaR2 <- R2_2 - R2_1
      deltaR2_test <- anova(blk2,blk1)
      deltaR2_p <- deltaR2_test$`Pr(>F)`[2]
-     deltaR2_str <- strip.leading.zero(add.sig.stars(sprintf("%1.3f",deltaR2),deltaR2_p))
+     deltaR2_str <- strip.leading.zero(add.sig.stars(apa_num(deltaR2, 3),deltaR2_p))
 
      deltaR2_txt <- sprintf("Delta R2 = %s", deltaR2_str)
      deltaR2_latex <- sprintf("$\\Delta R^2$  = %s", deltaR2_str)
@@ -981,13 +996,13 @@ get_delta_R2_blocks <- function(blk2,blk1,summary2,summary1,n, prop_var_conf_lev
 
 
      deltaR2_CI <- get_deltaR2_ci(R2_2 = R2_2, R2_1 = R2_1,n=n, conf_level = prop_var_conf_level)
-     deltaR2_LL_str <- strip.leading.zero(sprintf("%1.2f",deltaR2_CI$LL))
-     deltaR2_UL_str <- strip.leading.zero(sprintf("%1.2f",deltaR2_CI$UL))
+     deltaR2_LL_str <- strip.leading.zero(apa_num(deltaR2_CI$LL, 2))
+     deltaR2_UL_str <- strip.leading.zero(apa_num(deltaR2_CI$UL, 2))
 
 
      prop_var_conf_level_str <- sprintf("%g", round(prop_var_conf_level*100))
-     deltaR2_CI_txt <- sprintf("%s%% CI[%s, %s]",prop_var_conf_level_str, deltaR2_LL_str,deltaR2_UL_str)
-     deltaR2_CI_latex <- sprintf("%s\\%% CI[%s, %s]",prop_var_conf_level_str, deltaR2_LL_str,deltaR2_UL_str)
+     deltaR2_CI_txt <- sprintf("%s%% CI [%s, %s]",prop_var_conf_level_str, deltaR2_LL_str,deltaR2_UL_str)
+     deltaR2_CI_latex <- sprintf("%s\\%% CI [%s, %s]",prop_var_conf_level_str, deltaR2_LL_str,deltaR2_UL_str)
 
 
      output <- list()
@@ -1167,18 +1182,13 @@ reg_format_term <- function(e) {
 # Richtext header + alignment for one raw regression-block column key.
 # Richtext analog of output_txt_name(); used to build the spec.
 reg_col_spec <- function(key, prop_var_conf_level = .95) {
-  unique_r2 <- function() {
-    rt <- richtext(c(list(rt_run("Unique ")), unclass(apa_sym("R2"))))
-    attr(rt, "plain") <- "Unique R2"
-    rt
-  }
   switch(key,
     predictor  = list(label = richtext("Predictor"),               align = "l"),
     b          = list(label = apa_sym("b"),                        align = "r"),
     b_CI       = list(label = apa_ci_label(.95),                   align = "c"),
     beta       = list(label = apa_sym("beta"),                     align = "r"),
     beta_CI    = list(label = apa_ci_label(.95),                   align = "c"),
-    sr2        = list(label = unique_r2(),                         align = "r"),
+    sr2        = list(label = apa_sym("sr2"),                      align = "r"),
     sr2_CI     = list(label = apa_ci_label(prop_var_conf_level),   align = "c"),
     r          = list(label = apa_sym("r"),                        align = "r"),
     summary    = list(label = richtext("Fit"),                     align = "l"),
@@ -1190,13 +1200,19 @@ reg_col_spec <- function(key, prop_var_conf_level = .95) {
 # Regression table note as richtext (no "Note." prefix; apaquarto/apa.save add it).
 reg_spec_note <- function(n_size, has_beta = TRUE, has_r = TRUE) {
   runs <- c(
-    list(rt_run("N", italic = TRUE), rt_run(sprintf(" = %g. ", n_size))),
+    list(rt_run("N", italic = TRUE), rt_run(sprintf(" = %.0f. ", n_size))),
     list(rt_run("b", italic = TRUE), rt_run(" = unstandardized regression weight. ")),
     if (has_beta) list(rt_run("\u03b2", italic = TRUE), rt_run(" = standardized regression weight. ")),
-    list(rt_run("Unique ")), unclass(apa_sym("R2")),
-    list(rt_run(" = semipartial correlation squared. ")),
+    unclass(apa_sym("sr2")),
+    list(rt_run(" = semipartial correlation squared (the unique ")),
+    unclass(apa_sym("R2")),
+    list(rt_run(" for that predictor). ")),
     if (has_r) list(rt_run("r", italic = TRUE), rt_run(" = zero-order correlation. ")),
-    list(rt_run("CI = confidence interval."))
+    list(rt_run("CI = confidence interval. "),
+         rt_run("A significant "), rt_run("b", italic = TRUE), rt_run(" indicates that ")),
+    if (has_beta) list(rt_run("\u03b2", italic = TRUE), rt_run(" and ")),
+    unclass(apa_sym("sr2")),
+    list(rt_run(if (has_beta) " are also significant." else " is also significant."))
   )
   richtext(runs)
 }

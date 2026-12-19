@@ -1,4 +1,4 @@
--- Task 5: the tablemeta filter's precedence decisions, exercised as a pure
+-- The tablemeta filter's precedence decisions, exercised as a pure
 -- function. `FloatRefTarget` is a Quarto custom AST node that plain
 -- `pandoc lua` cannot construct, so this only exercises M.decide -- but
 -- M.decide IS the whole precedence matrix; the rest of the filter just

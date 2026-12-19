@@ -22,7 +22,9 @@ a chunk. "Rendering" the document turns it into the finished Word, PDF, or
 HTML file. The table body is displayed the same way
 \code{\link{apa.quarto.pdf}} / \code{\link{apa.quarto.docx}} /
 \code{\link{apa.quarto.html}} display it (apaquarto supplies the number,
-title, and "Note." framing from the chunk's settings lines); a table
-object with no spec falls back to the default knitr printing.
+title, and "Note." framing from the chunk's settings lines). In an R
+Markdown document, which has no apaquarto, the number, title and note are
+printed as paragraphs around the table. A table object with no spec falls
+back to the default knitr printing.
 }
 \keyword{internal}

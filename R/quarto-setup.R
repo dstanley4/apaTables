@@ -106,101 +106,201 @@ apa_ext_preserved_clause <- function(preserved) {
          if (length(preserved) > 3) ", ..." else "", ")")
 }
 
-# Replace a project's copy of the extension, preserving any files the
-# project added that we do not ship, via an atomic rename-swap so a failure
-# part-way through cannot leave a half-written extension behind: the current
-# copy is moved aside, the new copy is moved into place, and only then is
-# the old copy deleted -- if the second move fails, the first is undone.
+# Every folder a set of relative file paths sits in: "typst" and
+# "typst/sub" for "typst/sub/a.typ".
+apa_ext_dirs_of <- function(files) {
+  out <- character(0)
+  d <- dirname(files)
+  while (length(d <- d[d != "."])) {
+    out <- c(out, d)
+    d <- dirname(d)
+  }
+  unique(out)
+}
+
+# Copy one file over another -- replacing, never deleting -- and confirm by
+# checksum that what landed is what was meant to. FALSE on any failure, so
+# the caller decides what to say; file.copy()'s own warnings are muffled for
+# the same reason. copy.mode = FALSE: a new file gets the user's usual
+# permissions rather than the installed package's, which are read-only in
+# some libraries (Nix, Guix) and would then block every later update; an
+# overwritten file keeps its current permissions.
+apa_ext_copy_one <- function(from, to) {
+  dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+  ok <- withCallingHandlers(
+    isTRUE(file.copy(from, to, overwrite = TRUE, copy.mode = FALSE,
+                     copy.date = TRUE)),
+    warning = function(w) invokeRestart("muffleWarning"))
+  ok && file.exists(to) && !dir.exists(to) &&
+    identical(unname(tools::md5sum(from)), unname(tools::md5sum(to)))
+}
+
+# "N file" / "N files", "1 name ... collides" / "2 names ... collide".
+apa_ext_n <- function(n, one, many) paste(n, if (n == 1) one else many)
+
+# Install or update a project's copy of the extension. apaTables never
+# deletes or renames a file itself, so this overwrites the shipped files in
+# place rather than swapping folders (an earlier swap deleted the old copy
+# and, when that delete could not finish, left a hidden folder in the
+# project):
+#
+#   1. Check first, and stop before anything is written when:
+#      - a project folder sits where apaTables ships a file, or a project
+#        file where it ships a folder (a file named "typst" where the typst/
+#        folder goes) -- file.copy() onto a folder copies INTO it instead of
+#        failing, so this cannot be left to the copy;
+#      - a name differs from a shipped one only in case (APA.csl beside
+#        apa.csl): on macOS and Windows the two are the same file, so the
+#        write would land on the project's file. Detected without guessing
+#        the file system: the shipped path exists, but no entry in the
+#        folder listing has exactly that name;
+#      - the extension folder, a folder in it, or a file to be written is a
+#        symbolic link: writing through it would change the original, and
+#        replacing the link would need a delete. Known limitations, all
+#        written through: a HARD link (base R cannot see one); a link ABOVE
+#        the extension folder (_extensions or _extensions/wjschne linked to
+#        a shared folder -- the old folder swap wrote into it too); and any
+#        link on Windows, where Sys.readlink() sees none.
+#      - a file to be written is read-only.
+#   2. Copy every file about to be overwritten into the temporary folder R
+#      uses for this session, which R removes when the session ends.
+#   3. Overwrite the shipped files that differ, _extension.yml LAST: Quarto
+#      reads the version and the filter list from it, so until it is
+#      written a partial update still reports the old version and the next
+#      apa.quarto.setup() finishes the job.
+#   4. If a write fails, copy the backup back over every file that changed,
+#      then report what is really on disk; new files that were written stay
+#      (whether the restored _extension.yml loads one depends on that copy).
+#      A write also fails when another program holds the file open (Word
+#      with apaquarto.docx, on Windows), so the advice names that too.
+#
+# Files in the project that apaTables does not ship are never touched.
+# The exact apa.quarto.setup() line to type for the project that holds
+# `dest` (its _extensions/wjschne/apaquarto folder), so a message that
+# suggests running it gives a command that works as typed.
+apa_setup_call <- function(dest, force = FALSE) {
+  root <- dirname(dirname(dirname(dest)))
+  paste0("apa.quarto.setup(path = ", encodeString(root, quote = "\""),
+         if (isTRUE(force)) ", force = TRUE" else "", ")")
+}
+
 apa_ext_install <- function(src, dest) {
-  parent <- dirname(dest)
-  dir.create(parent, recursive = TRUE, showWarnings = FALSE)
-  tmp <- file.path(parent, paste0(".apaquarto-new-", Sys.getpid()))
-  unlink(tmp, recursive = TRUE)
-  dir.create(tmp, recursive = TRUE, showWarnings = FALSE)
-  ok <- all(file.copy(list.files(src, full.names = TRUE, all.files = TRUE,
-                                 no.. = TRUE),
-                      tmp, recursive = TRUE, copy.date = TRUE))
-  if (!ok) {
-    unlink(tmp, recursive = TRUE)
-    stop("apaTables could not copy the apaquarto extension into ", parent,
-         ", so the existing copy in the project was left as it is; check that ",
-         "the folder is writable.", call. = FALSE)
-  }
-
-  # apa_ext_manifest() (and so apa_ext_extra_files()) already lists
-  # individual files, never directories, so each of these is a single file
-  # and no `recursive =` is needed to copy it. Record what actually
-  # succeeded rather than what was attempted: a file whose name collides
-  # with a directory apaTables ships (the only real example today is a
-  # project file literally named "typst", colliding with the shipped
-  # typst/ folder) cannot be copied to the same relative path, and
-  # file.copy() would silently place it somewhere else instead of failing
-  # loudly -- so that collision is caught here explicitly and treated as a
-  # failed preservation, not a successful one. If any file this project
-  # added cannot be preserved, stop before the swap rather than complete it
-  # and report a file as kept when it was not.
+  src_m <- apa_ext_manifest(src)
+  shipped <- names(src_m)
+  existed <- dir.exists(dest)
+  dest_m <- if (existed) apa_ext_manifest(dest) else character(0)
   extra <- apa_ext_extra_files(src, dest)
-  preserved <- character(0)
-  failed <- character(0)
-  for (f in extra) {
-    to <- file.path(tmp, f)
-    if (dir.exists(to)) {
-      failed <- c(failed, f)
-      next
-    }
-    dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-    from <- file.path(dest, f)
-    ok <- isTRUE(file.copy(from, to, copy.date = TRUE)) &&
-      file.exists(to) && !dir.exists(to) &&
-      identical(unname(tools::md5sum(from)), unname(tools::md5sum(to)))
-    if (ok) preserved <- c(preserved, f) else failed <- c(failed, f)
-  }
-  if (length(failed)) {
-    unlink(tmp, recursive = TRUE)
-    stop("apaTables could not preserve ", length(failed), " file",
-         if (length(failed) == 1) "" else "s",
-         " in this project that apaTables does not ship, because ",
-         if (length(failed) == 1) "the name collides" else "the names collide",
-         " with a file or folder apaTables does ship (",
-         paste(utils::head(failed, 3), collapse = ", "),
-         if (length(failed) > 3) ", ..." else "",
-         "), so nothing was changed; rename ",
-         if (length(failed) == 1) "that file" else "those files",
-         " and try again.", call. = FALSE)
-  }
+  dirs <- apa_ext_dirs_of(shipped)
+  todo <- shipped[is.na(dest_m[shipped]) | dest_m[shipped] != src_m[shipped]]
+  todo <- c(setdiff(todo, "_extension.yml"), intersect("_extension.yml", todo))
 
-  if (!dir.exists(dest)) {
-    if (!file.rename(tmp, dest)) {
-      unlink(tmp, recursive = TRUE)
-      stop("apaTables could not put the apaquarto extension in place at ",
-           dest, "; check that the folder is writable.", call. = FALSE)
-    }
-    return(invisible(list(dest = dest, preserved = preserved)))
-  }
+  refuse <- function(why, names, advice)
+    stop("apaTables could not update the apaquarto extension, because ", why,
+         " (", paste(utils::head(names, 3), collapse = ", "),
+         if (length(names) > 3) ", ..." else "",
+         "), so nothing was changed; ", advice, call. = FALSE)
 
-  old <- file.path(parent, paste0(".apaquarto-old-", Sys.getpid()))
-  unlink(old, recursive = TRUE)
-  if (!file.rename(dest, old)) {
-    unlink(tmp, recursive = TRUE)
-    stop("apaTables could not move the current apaquarto extension out of ",
-         "the way at ", dest, ", so it was left as it is; check that the ",
-         "folder is writable, then try again.", call. = FALSE)
+  dp <- file.path(dest, dirs)
+  clash <- c(shipped[dir.exists(file.path(dest, shipped))],
+             dirs[file.exists(dp) & !dir.exists(dp)])
+  if (existed) {
+    listed <- list.files(dest, recursive = TRUE, all.files = TRUE,
+                         include.dirs = TRUE, no.. = TRUE)
+    wanted <- c(shipped, dirs)
+    case_only <- wanted[file.exists(file.path(dest, wanted)) &
+                          !(wanted %in% listed)]
+    clash <- c(clash, listed[tolower(listed) %in% tolower(case_only)])
   }
-  if (!file.rename(tmp, dest)) {
-    restored <- file.rename(old, dest)
-    unlink(tmp, recursive = TRUE)
-    if (restored)
-      stop("apaTables could not put the new apaquarto extension in place at ",
-           dest, ", so the previous copy was restored and nothing was ",
-           "lost; check that the folder is writable, then try again.",
+  clash <- unique(clash)
+  if (length(clash))
+    refuse(paste(apa_ext_n(length(clash), "name in this project collides",
+                           "names in this project collide"),
+                 "with a file or folder apaTables ships"),
+           clash, paste("rename", if (length(clash) == 1) "that file or folder"
+                        else "those files or folders", "and try again."))
+
+  linked <- c(dest, file.path(dest, intersect(apa_ext_dirs_of(todo), dirs)),
+              file.path(dest, todo))
+  # Sys.readlink() gives "" for a path that is not a link and NA for one
+  # that does not exist; a dangling link still gives the path it points to
+  target <- Sys.readlink(linked)
+  linked <- linked[!is.na(target) & nzchar(target)]
+  if (length(linked))
+    refuse(paste(apa_ext_n(length(linked), "file or folder in it is a link",
+                           "files or folders in it are links"),
+                 "to somewhere else, and updating through a link would change",
+                 "the original"),
+           basename(linked), "replace each link with a real copy and try again.")
+
+  old <- todo[file.exists(file.path(dest, todo))]
+  locked <- old[file.access(file.path(dest, old), 2) != 0]
+  if (length(locked))
+    refuse(paste(apa_ext_n(length(locked), "file in it is", "files in it are"),
+                 "read-only"),
+           locked, paste("make", if (length(locked) == 1) "that file" else
+                           "those files", "writable and try again."))
+
+  backup <- tempfile("apaquarto-backup-", tmpdir = tempdir(check = TRUE))
+  saved <- vapply(old, function(f)
+    apa_ext_copy_one(file.path(dest, f), file.path(backup, f)), logical(1))
+  if (!all(saved))
+    stop("apaTables could not make a backup copy of ",
+         paste(utils::head(old[!saved], 3), collapse = ", "),
+         " in the temporary folder R uses for this session before updating ",
+         "the apaquarto extension, so nothing was changed; check that ",
+         if (sum(!saved) == 1) "the file" else "the files",
+         " can be read and that the disk is not full, then try again.",
+         call. = FALSE)
+
+  dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(dest))
+    stop("apaTables could not create the folder ", dest, " for the apaquarto ",
+         "extension; check that the folder above it is writable and that no ",
+         "file of that name is in the way.", call. = FALSE)
+
+  for (i in seq_along(todo)) {
+    f <- todo[[i]]
+    if (apa_ext_copy_one(file.path(src, f), file.path(dest, f))) next
+
+    if (!existed)
+      stop("apaTables could not write ", f, " into the apaquarto extension ",
+           "at ", dest, ", so the extension there is incomplete; check that ",
+           "the folder is writable and that no other program, such as Word, ",
+           "has the file open, then run ", apa_setup_call(dest), " again.",
            call. = FALSE)
-    stop("apaTables could not put the new apaquarto extension in place at ",
-         dest, " and could not restore the previous copy either, so ", dest,
-         " is now missing; run apa.quarto.setup() again once the folder is ",
-         "writable.", call. = FALSE)
+    done <- todo[seq_len(i)]
+    unchanged <- function(g) identical(unname(tools::md5sum(file.path(dest, g))),
+                                       unname(tools::md5sum(file.path(backup, g))))
+    changed <- Filter(Negate(unchanged), intersect(done, old))
+    for (g in changed) apa_ext_copy_one(file.path(backup, g), file.path(dest, g))
+    stuck <- Filter(Negate(unchanged), changed)
+    added <- setdiff(done, old)
+    added <- added[file.exists(file.path(dest, added))]
+    if (length(stuck))
+      stop("apaTables could not write ", f, " into the apaquarto extension ",
+           "at ", dest, " and could not put back ",
+           apa_ext_n(length(stuck), "file", "files"), " it had replaced (",
+           paste(utils::head(stuck, 3), collapse = ", "),
+           if (length(stuck) > 3) ", ..." else "",
+           "), so the extension there is incomplete; the earlier copies of ",
+           "those files are in ", backup, " until R is closed, and ",
+           apa_setup_call(dest, force = TRUE), " finishes the update once the ",
+           "folder is writable and no other program, such as Word, has those ",
+           "files open.", call. = FALSE)
+    stop("apaTables could not write ", f, " into the apaquarto extension at ",
+         dest, ", so ",
+         if (!length(changed)) "the previous copy was left as it is"
+         else if (length(changed) == 1) "the file already replaced was put back as before"
+         else paste("the", length(changed), "files already replaced were put",
+                    "back as before"),
+         if (length(added) == 1) " (1 new file stays in the folder)"
+         else if (length(added)) paste0(" (", length(added), " new files stay ",
+                                        "in the folder)") else "",
+         "; check that the folder is writable and that no other program, ",
+         "such as Word, has ", f, " open, then try again.",
+         call. = FALSE)
   }
-  unlink(old, recursive = TRUE)
-  invisible(list(dest = dest, preserved = preserved))
+  invisible(list(dest = dest, preserved = extra))
 }
 
 # Report what apa.quarto.setup() did, where the person running it will
@@ -269,7 +369,7 @@ apa_midrender_clause <- function() {
 #' out APA-formatted when the documents in it render. Run this once, in the R
 #' console, from that folder:
 #'
-#' \preformatted{apa.quarto.setup()}
+#' \preformatted{apa.quarto.setup(path = ".")}
 #'
 #' It puts the apaquarto extension into an \code{_extensions} folder beside
 #' your document. \strong{What gets installed is not the standard apaquarto
@@ -279,14 +379,18 @@ apa_midrender_clause <- function() {
 #' \code{quarto update} in a project silently replaces the tested copy with
 #' the standard one -- while reporting \code{[No Change]} -- which brings
 #' back bugs in table numbering and in where the note of a long table lands.
-#' Running \code{apa.quarto.setup()} again puts the tested copy back.
+#' Running \code{apa.quarto.setup(path = ".")} again puts the tested copy back.
 #'
 #' It is safe to run at any time: on a project that is already correct it does
 #' nothing and says nothing. When it does repair something during a render,
 #' the report reaches the render log rather than the manuscript itself, so a
 #' repaired document still renders with nothing extra typeset into it.
 #'
-#' @param path Project folder. Defaults to the current directory. During a
+#' @param path Project folder. There is no default: the function writes
+#' files, so it is told where; \code{path = "."} is the folder R is working
+#' in. During a render a call with no \code{path} uses the folder of the
+#' document, so a document written by an earlier version, which calls
+#' \code{apa.quarto.setup()} with nothing in it, still renders. During a
 #'   render, if this folder has no copy of the extension, the copy in a
 #'   parent folder of the same Quarto project is used instead (Quarto finds
 #'   extensions there too). \code{apa.quarto.setup()} never changes a folder
@@ -294,11 +398,17 @@ apa_midrender_clause <- function() {
 #'   a Quarto project it changes only the folder given here.
 #' @param auto Replace a copy that is not ours (the standard apaquarto, or one
 #'   restored by \code{quarto update})? Defaults to \code{TRUE}.
-#' @param force Overwrite a copy that IS ours but has been edited locally?
-#'   Defaults to \code{FALSE}, so your own edits survive.
+#' @param force Overwrite a copy that IS ours, of the same version, but has
+#'   been edited locally? Defaults to \code{FALSE}, so your own edits survive
+#'   until apaTables itself is updated: the next \code{apa.quarto.setup()}
+#'   after an update replaces every file apaTables ships, edited or not.
+#'   Files you added to the folder are always kept.
 #'
 #' @return Invisibly, a list with \code{action}, \code{version}, \code{found}
-#'   and \code{path}.
+#'   and \code{path}. During a render, an update that cannot be made (a
+#'   read-only file, a linked folder) does not stop the render: it gives a
+#'   warning, \code{action} is \code{"failed"}, and the document is rendered
+#'   with the copy already in the project.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -311,7 +421,7 @@ apa_midrender_clause <- function() {
 #' \code{.qmd} document:
 #'
 #' \preformatted{library(apaTables)
-#' apa.quarto.setup()}
+#' apa.quarto.setup(path = ".")}
 #'
 #' This puts an \code{_extensions/wjschne/apaquarto} folder next to your
 #' document, and the YAML header -- the settings block between \code{---}
@@ -338,11 +448,11 @@ apa_midrender_clause <- function() {
 #' folders: both commands silently replace the patched copy with the plain, unpatched
 #' extension, while reporting \code{[No Change]}. That reintroduces bugs in
 #' table numbering and in where the note of a long table lands. If you have already run one of those commands, running
-#' \code{apa.quarto.setup()} again puts the tested copy back.
+#' \code{apa.quarto.setup(path = ".")} again puts the tested copy back.
 #'
 #' Sending a coauthor or reviewer the whole project folder carries
 #' \code{_extensions/} with it, so they do nothing extra. Sending only the
-#' \code{.qmd} file does not: they must run \code{apa.quarto.setup()} in
+#' \code{.qmd} file does not: they must run \code{apa.quarto.setup(path = ".")} in
 #' that folder themselves before rendering, because with the extension
 #' folder absent, Quarto fails before any R code runs, so nothing can
 #' repair itself automatically.
@@ -369,7 +479,19 @@ apa_midrender_clause <- function() {
 #' # (delete the demo folder)
 #' unlink(proj, recursive = TRUE)
 #' @export
-apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
+apa.quarto.setup <- function(path, auto = TRUE, force = FALSE) {
+  # No default folder: a function that writes files is told where (CRAN
+  # asks writing functions to have no default path), as apa.save() and
+  # apa.quarto.new() are.
+  # During a render the document's own folder is the folder: a starter
+  # document made by an earlier apa.quarto.new() calls apa.quarto.setup()
+  # with nothing in its setup chunk, and must keep rendering.
+  if (missing(path) && isTRUE(getOption("knitr.in.progress"))) path <- "."
+  if (missing(path) || !is.character(path) || length(path) != 1L ||
+      is.na(path) || !nzchar(path))
+    stop("Give apa.quarto.setup() the project folder, for example ",
+         "apa.quarto.setup(path = \".\") for the folder R is working in.",
+         call. = FALSE)
   src <- apa_bundled_ext_dir()
   if (!nzchar(src))
     stop("This installation of apaTables does not contain the apaquarto ",
@@ -383,7 +505,7 @@ apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
     invisible(list(action = action, version = ours, found = found, path = dest))
 
   if (!dir.exists(dest)) {
-    apa_ext_install(src, dest)
+    if (is.null(apa_setup_install(src, dest))) return(out("failed"))
     apa_quarto_notify("Installed the apaquarto extension apaTables ships (version ",
             ours, ") at ", APA_EXT_REL_PATH, ".", apa_midrender_clause())
     return(out("installed"))
@@ -410,7 +532,8 @@ apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
       return(out("kept-newer", found))
     }
     if (!is.na(cmp) && cmp < 0L) {
-      res <- apa_ext_install(src, dest)
+      res <- apa_setup_install(src, dest)
+      if (is.null(res)) return(out("failed", found))
       apa_quarto_notify("apaTables updated the apaquarto extension in this project from ",
               found, " to ", ours, apa_ext_preserved_clause(res$preserved),
               ".", apa_midrender_clause())
@@ -420,11 +543,12 @@ apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
       if (!force) {
         apa_quarto_notify("The apaquarto extension in this project reports a version ",
                 "apaTables cannot make sense of (", found, "), so nothing ",
-                "was changed; run apa.quarto.setup(force = TRUE) to ",
+                "was changed; run ", apa_setup_call(dest, force = TRUE), " to ",
                 "replace it with the tested copy.")
         return(out("kept-modified", found))
       }
-      res <- apa_ext_install(src, dest)
+      res <- apa_setup_install(src, dest)
+      if (is.null(res)) return(out("failed", found))
       apa_quarto_notify("apaTables replaced the apaquarto extension in this project (an ",
               "unrecognized version, ", found, ") with the tested copy it ",
               "ships, version ", ours, apa_ext_preserved_clause(res$preserved),
@@ -438,11 +562,12 @@ apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
               " been changed locally (",
               paste(utils::head(differs, 3), collapse = ", "),
               if (length(differs) > 3) ", ..." else "",
-              "), so nothing was changed; run apa.quarto.setup(force = TRUE) ",
+              "), so nothing was changed; run ", apa_setup_call(dest, force = TRUE), " ",
               "to restore the files apaTables ships.")
       return(out("kept-modified", found))
     }
-    res <- apa_ext_install(src, dest)
+    res <- apa_setup_install(src, dest)
+    if (is.null(res)) return(out("failed", found))
     apa_quarto_notify("apaTables restored ", length(differs), " locally changed file",
             if (length(differs) == 1) "" else "s",
             " of the apaquarto extension in this project (version ", ours, ")",
@@ -454,16 +579,34 @@ apa.quarto.setup <- function(path = ".", auto = TRUE, force = FALSE) {
     apa_quarto_notify("This project has an apaquarto extension that apaTables did not ",
             "install (version ", if (is.na(found)) "unknown" else found,
             "), and auto = FALSE, so nothing was changed; run ",
-            "apa.quarto.setup() to replace it with the tested copy.")
+            apa_setup_call(dest), " to replace it with the tested copy.")
     return(out("skipped", found))
   }
 
-  res <- apa_ext_install(src, dest)
+  res <- apa_setup_install(src, dest)
+  if (is.null(res)) return(out("failed", found))
   apa_quarto_notify("apaTables replaced the apaquarto extension in this project (version ",
           if (is.na(found)) "unknown" else found,
           ") with the tested copy it ships, version ", ours,
           apa_ext_preserved_clause(res$preserved), ".", apa_midrender_clause())
   out("replaced", found)
+}
+
+# Install or update the extension. Outside a render a refusal or a failed
+# write stops, as it should: the user asked for this and is there to read it.
+# During a render the call comes from a document's setup chunk, and a repair
+# there must not destroy the render -- so the refusal becomes a warning in
+# the rendered draft, the copy already on disk is used as it is, and NULL
+# tells the caller nothing was changed.
+apa_setup_install <- function(src, dest) {
+  if (!isTRUE(getOption("knitr.in.progress"))) return(apa_ext_install(src, dest))
+  tryCatch(apa_ext_install(src, dest), error = function(e) {
+    msg <- gsub("[[:space:]]*\n[[:space:]]*", " ", conditionMessage(e))
+    warning(paste0("apaTables could not update the apaquarto extension in ",
+                   "this project, so this document is rendered with the copy ",
+                   "already there: ", msg), call. = FALSE)
+    NULL
+  })
 }
 
 # Which folder's _extensions are we talking about?

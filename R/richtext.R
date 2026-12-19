@@ -43,12 +43,10 @@ as_plaintext.default <- function(x, ...) {
   vapply(x, function(run) run$text, character(1)) |> paste0(collapse = "")
 }
 
-#' @exportS3Method
-#' @keywords internal
-as_plaintext.apa_richtext <- function(x, ...) {
-  if (!is.null(attr(x, "plain"))) return(attr(x, "plain"))
-  if (is.character(x)) return(paste0(x, collapse = ""))
-  vapply(x, function(run) run$text, character(1)) |> paste0(collapse = "")
+# A richtext as a list of runs, whichever form it arrives in: a plain
+# string (classed or not) is one plain run. Every emitter starts from this.
+rt_runs <- function(rt) {
+  if (is.character(rt)) list(rt_run(as.character(rt))) else unclass(rt)
 }
 
 #' @exportS3Method

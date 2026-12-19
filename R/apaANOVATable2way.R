@@ -60,9 +60,10 @@
 #' with a value on \code{dv}; a case with a missing value on \code{dv},
 #' \code{iv1} or \code{iv2} is left out. With
 #' \code{show.conf.interval = TRUE}, the 95\% confidence interval for each
-#' cell mean is the one-sample \emph{t} interval from
-#' \code{\link[stats]{t.test}}, which uses only the scores in that cell,
-#' not a pooled error term.
+#' cell mean is the one-sample \emph{t} interval (the one
+#' \code{\link[stats]{t.test}} reports), which uses only the scores in that
+#' cell, not a pooled error term. A cell whose scores are all the same gets
+#' an interval of zero width, [\emph{M}, \emph{M}].
 #'
 #' \code{dv} must be numeric (a TRUE/FALSE \code{dv} gives proportions). A
 #' level of \code{iv1} or \code{iv2} that no row of \code{data} has (for
@@ -101,8 +102,10 @@
 #' apaTables from the table itself; on this route there is no way to
 #' supply your own wording at this time. Tables are set in 12 point, and a
 #' table too wide for an upright page gets a rotated (landscape) page
-#' rather than smaller type -- so a wide table coming out sideways
-#' is expected, not an error.
+#' rather than smaller type -- so a wide table coming out sideways is
+#' expected, not an error. Only a table too wide even for a rotated page is
+#' set smaller; below 6 point apa.save() warns, and a table that cannot fit
+#' at any size stops it, with no file written.
 #'
 #' @section Quarto documents:
 #' Quarto (\url{https://quarto.org}) is a free system for writing documents
@@ -187,12 +190,14 @@
 #' YAML header. A table wider still -- wider than even a rotated page -- is
 #' printed smaller instead, as small as it has to be so
 #' that no column is cut off. If that takes the type below 6 points, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version. A table too tall for the page needs nothing
+#' warning in the rendered draft says so; splitting the variables into two
+#' tables keeps the type readable. A table too tall for the page needs
+#' nothing
 #' either: it continues onto the next page by itself, with the column
 #' headings repeated at the top of each continuation and the note below the
-#' last piece. None of this applies to \code{\link{apa.save}} files: there, each table
-#' sits alone on a page, always at full size.
+#' last piece. In \code{\link{apa.save}} files each table sits alone on a
+#' page in 12 point type, turned sideways when it is too wide; only a table
+#' too wide even for a rotated page is set smaller.
 #'
 #' To see this table (and every apaTables table type) in a complete
 #' working document, type
@@ -283,12 +288,12 @@ apa.2way.table <- function(iv1, iv2, dv, data, filename = NA, table.number = 1, 
      }
 
      iv1.sub <- substitute(iv1)
-     is.iv1 <- is.valid.name(iv1.sub,data.col.names)
+     is.iv1 <- is.valid.name(iv1.sub, data.col.names, fn = "apa.2way.table", arg = "iv1")
      iv2.sub <- substitute(iv2)
-     is.iv2 <- is.valid.name(iv2.sub,data.col.names)
+     is.iv2 <- is.valid.name(iv2.sub, data.col.names, fn = "apa.2way.table", arg = "iv2")
 
      dv.sub <- substitute(dv)
-     is.dv  <- is.valid.name(dv.sub, data.col.names)
+     is.dv  <- is.valid.name(dv.sub, data.col.names, fn = "apa.2way.table", arg = "dv")
 
 
      if (is.dv==FALSE) {
@@ -303,8 +308,8 @@ apa.2way.table <- function(iv1, iv2, dv, data, filename = NA, table.number = 1, 
      iv2.name <- deparse(iv2.sub)
      dv.name <- deparse(dv.sub)
 
-     iv1 <- as.factor(data[,iv1.name])
-     iv2 <- as.factor(data[,iv2.name])
+     iv1 <- apa_as_factor(data[,iv1.name])
+     iv2 <- apa_as_factor(data[,iv2.name])
      dv <- data[,dv.name]
      dv <- apa_check_numeric_dv("apa.2way.table", dv, dv.name)
      # levels no row has (left over after subset(), say) are not groups; a
@@ -313,6 +318,13 @@ apa.2way.table <- function(iv1, iv2, dv, data, filename = NA, table.number = 1, 
      iv2 <- apa_drop_empty_levels(iv2)
      apa_check_has_groups("apa.2way.table", iv1, iv1.name)
      apa_check_has_groups("apa.2way.table", iv2, iv2.name)
+     for (k in 1:2) {
+          f <- list(iv1, iv2)[[k]]
+          if (nlevels(f) < 2) {
+               stop(sprintf("apa.2way.table() needs at least two groups in %s, but it has only one (%s). For one factor, use apa.1way.table().",
+                            c(iv1.name, iv2.name)[k], levels(f)), call. = FALSE)
+          }
+     }
 
      # Only cases with a value on all three variables belong to a cell; the
      # marginal means use the same cases, so each is the n-weighted mean of

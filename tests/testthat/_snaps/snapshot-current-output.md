@@ -87,40 +87,40 @@
       Hierarchical Multiple Regression Predicting Sales
        
       
-         Predictor       b       b_95%_CI beta  beta_95%_CI Unique_R2 Unique_95%_CI
-           Model 1                                                                 
-       (Intercept) 41.12** [22.72, 59.53]                                          
-           adverts  0.09**   [0.07, 0.10] 0.52 [0.44, 0.61]     .27**    [.18, .36]
-           airplay  3.59**   [3.02, 4.15] 0.55 [0.46, 0.63]     .29**    [.20, .38]
-                                                                                   
-                                                                                   
-                                                                                   
-           Model 2                                                                 
-       (Intercept)  -26.61 [-60.83, 7.60]                                          
-           adverts  0.08**   [0.07, 0.10] 0.51 [0.43, 0.59]     .26**    [.17, .34]
-           airplay  3.37**   [2.82, 3.92] 0.51 [0.43, 0.60]     .25**    [.17, .33]
-           attract 11.09**  [6.28, 15.89] 0.19 [0.11, 0.27]     .04**    [.00, .07]
-                                                                                   
-                                                                                   
-                                                                                   
-           r             Fit         Delta_Fit
-                                              
-                                              
-       .58**                                  
-       .60**                                  
-                 R2 = .629**                  
-             95% CI[.55,.69]                  
-                                              
-                                              
-                                              
-       .58**                                  
-       .60**                                  
-       .33**                                  
-                 R2 = .665** Delta R2 = .035**
-             95% CI[.59,.72]  95% CI[.00, .07]
-                                              
+         Predictor       b       b_95%_CI beta  beta_95%_CI sr2 sr2_95%_CI     r
+           Model 1                                                              
+       (Intercept) 41.12** [22.72, 59.53]                                       
+           adverts  0.09**   [0.07, 0.10] 0.52 [0.44, 0.61] .27 [.18, .36] .58**
+           airplay  3.59**   [3.02, 4.15] 0.55 [0.46, 0.63] .29 [.20, .38] .60**
+                                                                                
+                                                                                
+                                                                                
+           Model 2                                                              
+       (Intercept)  -26.61 [-60.83, 7.60]                                       
+           adverts  0.08**   [0.07, 0.10] 0.51 [0.43, 0.59] .26 [.17, .34] .58**
+           airplay  3.37**   [2.82, 3.92] 0.51 [0.43, 0.60] .25 [.17, .33] .60**
+           attract 11.09**  [6.28, 15.89] 0.19 [0.11, 0.27] .04 [.00, .07] .33**
+                                                                                
+                                                                                
+                                                                                
+                     Fit        Difference
+                                          
+                                          
+                                          
+                                          
+             R2 = .629**                  
+       95% CI [.55, .69]                  
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+             R2 = .665** Delta R2 = .035**
+       95% CI [.59, .72] 95% CI [.00, .07]
+                                          
       
-      Note. N = 200. b = unstandardized regression weight. beta = standardized regression weight. Unique R2 = semipartial correlation squared. r = zero-order correlation. CI = confidence interval.  
+      Note. N = 200. b = unstandardized regression weight. beta = standardized regression weight. sr2 = semipartial correlation squared (the unique R2 for that predictor). r = zero-order correlation. CI = confidence interval. A significant b indicates that beta and sr2 are also significant. 
       * indicates p < .05. ** indicates p < .01.
        
       
@@ -180,8 +180,8 @@
               alcohol                                  
                  None       2 Pints       4 Pints      
        gender       M    SD       M    SD       M    SD
-       Female   60.62  4.96   62.50  6.55   57.50  7.07
-         Male   66.88 10.33   66.88 12.52   35.62 10.84
+       Female   60.63  4.96   62.50  6.55   57.50  7.07
+         Male   66.88 10.33   66.88 12.52   35.63 10.84
       
       Note. M = mean. SD = standard deviation. 
       

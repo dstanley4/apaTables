@@ -43,16 +43,17 @@ all, and \code{TRUE} (rather than a string) requests the generated note
 -- see \strong{Slides are different} below.}
 
 \item{font.size}{Optional explicit type size in points for the table
-body, overriding the automatic rotate-then-shrink sequence. The title
-above the table and the note below it stay at the usual size. PDF, HTML
-and slides use the size exactly, fractions included. \strong{Word is
-different}: it takes the type size of a table from a style in the document
-template, so it uses the requested size rounded down to a whole point,
-kept between 6 and 12, and says in
-the rendered draft when it had to adjust. A size below 6 points, where
-an APA table stops being comfortable to read, warns on every
-destination. Nothing is ever refused or cut off. Default \code{NULL}
-lets apaTables choose.}
+  body, overriding the automatic rotate-then-shrink sequence. The title
+  above the table and the note below it stay at the usual size. PDF, HTML
+  and slides use the size exactly, fractions included. \strong{Word is
+  different}: it takes the type size of a table from a style in the document
+  template, so it uses the requested size rounded down to a whole point,
+  kept between 6 and 12, and says in
+  the rendered draft when it had to adjust. A size below 6 points, where
+  an APA table stops being comfortable to read, warns on every
+destination. In a PDF, a size too large for even a rotated page leaves
+the right-hand columns cut off, and a warning in the rendered draft says
+so. Default \code{NULL} lets apaTables choose.}
 }
 \value{
 The table, ready for the document (a \code{knit_asis} object).
@@ -137,8 +138,9 @@ landscape orientation on the page with the wide table." A table too wide to
 fit even at the smallest readable size is printed smaller still instead --
 as small as it has to be, so that no column is cut off. When that takes the
 type below 6 points, where an APA table stops being comfortable to read, a
-warning in the rendered draft says so and points to \code{\link{apa.save}}
-for a full-size Word version; the table itself is still complete. A table
+warning in the rendered draft says so; the table itself is still
+complete, and splitting the variables into two tables keeps the type
+readable. A table
 taller than the page continues onto the next one, with the column headings
 repeated and the note below the last piece. (On an HTML render there is no
 page at all, so none of this applies: nothing rotates and nothing shrinks
@@ -205,7 +207,10 @@ correlation with \code{**}, and the sentence explaining what \code{**}
 means (\code{* indicates p < .05. ** indicates p < .01.}) lives in the
 note. Left at the
 default, a correlation table on a slide shows the stars with no
-explanation on the slide -- \code{note = TRUE} is the remedy:
+explanation on the slide -- \code{note = TRUE} is the remedy. If the same
+document is later rendered to Word, PDF or HTML, \code{TRUE} and
+\code{FALSE} both give the generated title and note there, as every table
+in those documents has:
 
 \preformatted{my_table <- apa.cor.table(data = attitude)
 apa.quarto.revealjs(x = my_table, note = TRUE)}

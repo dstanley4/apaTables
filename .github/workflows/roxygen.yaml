@@ -3,14 +3,34 @@
 # the documentation was not rebuilt. It installs the roxygen2 version named
 # in DESCRIPTION (Config/roxygen2/version), so a new roxygen2 release on
 # CRAN cannot fail it; moving to a new version is done locally.
+# Runs only when the package code, tests or documentation change.
 on:
   push:
     branches: [main, master]
+    paths:
+      - 'R/**'
+      - 'tests/**'
+      - 'man/**'
+      - 'DESCRIPTION'
+      - 'NAMESPACE'
+      - '.github/workflows/roxygen.yaml'
   pull_request:
+    paths:
+      - 'R/**'
+      - 'tests/**'
+      - 'man/**'
+      - 'DESCRIPTION'
+      - 'NAMESPACE'
+      - '.github/workflows/roxygen.yaml'
 
 name: roxygen.yaml
 
 permissions: read-all
+
+# A newer push to the same branch cancels a run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   roxygen:

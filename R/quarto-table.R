@@ -282,9 +282,8 @@ apa_layout_decide <- function(plan, geom = NULL, geom_landscape = NULL,
       sprintf(paste0(
         "This table has been set at %s pt, below the %s pt size APA table ",
         "text stays readable at, so that the whole of it fits the %.1f inch ",
-        "%s page with no column cut off -- for a full-size version save it ",
-        "as a Word file instead: apa.save(filename = \"mytable.docx\", ",
-        "your_table)."),
+        "%s page with no column cut off -- to keep the type readable, split ",
+        "the variables into two tables."),
         apa_latex_num(size), apa_latex_num(APA_QUARTO_READABLE_SIZE), budget,
         if (rotate) "rotated (landscape)" else "upright")
     }
@@ -422,6 +421,18 @@ apa_landscape_executable <- function() {
   !is.na(label) && grepl("^tbl-", label)
 }
 
+# And is there anything to carry it out? The rotated page is made by
+# apaquarto's apafloatlatex.lua. A plain `format: pdf` Quarto document, or an
+# R Markdown PDF, runs no such filter: a table priced for the rotated page
+# there would be set for 8 in of width on a 6 in page, its right-hand
+# columns off the edge with nothing said. With no format information at all
+# (a command-line --to, a unit call) the answer stays yes, as before.
+apa_latex_rotation_available <- function(meta = apa_render_metadata()) {
+  if (apa_knitting_rmarkdown()) return(FALSE)
+  if (!length(apa_quarto_format_names(meta))) return(TRUE)
+  apa_rendering_apaquarto(meta)
+}
+
 apa_request_landscape <- function() {
   label <- apa_chunk_label()
   if (is.na(label)) return(invisible(FALSE))
@@ -466,8 +477,8 @@ apa_quarto_warn_below_floor <- function(size) {
   warning(paste0(
     "This table is set at ", size, " points, below the ",
     APA_QUARTO_READABLE_SIZE, " points at which an APA table stops being ",
-    "readable; the table is complete and nothing has been cut off, and ",
-    "apa.save() will write a full-size Word version of it."),
+    "readable; the table is complete and nothing has been cut off, and a ",
+    "font.size of ", APA_QUARTO_READABLE_SIZE, " or more is easier to read."),
     call. = FALSE)
 }
 
@@ -624,12 +635,10 @@ apa_quarto_html_wrap <- function(body, pt = NULL) {
 }
 
 # apa_layout_decide()'s own warning is written for the LaTeX ladder: an
-# absolute point size and apa.save() offered as an alternative destination.
-# Neither is true once it is reached from apa_quarto_markdown_block(): the
-# table is never at the raw continuous size (it is floored to
-# APA_QUARTO_READABLE_SIZE, the smallest real style), and apa.save() writing
-# "a full-size Word version" is a strange thing to advise while THIS document
-# already IS a Word document. (The message below never mentions orientation,
+# absolute point size below the floor. That is not true once it is reached
+# from apa_quarto_markdown_block(): the table is never at the raw continuous
+# size (it is floored to APA_QUARTO_READABLE_SIZE, the smallest real style).
+# (The message below never mentions orientation,
 # so it stays true whether or not the page was rotated.)
 # apa_layout_decide()'s own warning is muffled at the call site and this is
 # what fires instead -- only for the AUTOMATIC ladder (no explicit
@@ -824,21 +833,59 @@ apa_quarto_markdown_block <- function(x, font.size = NULL,
   # Naming the handler by class means only a warning actually carrying that
   # class is caught; every other warning apa_layout_decide() can raise passes
   # through untouched.
+  #
+  # ONLY WORD IS LAID OUT. HTML has no page and pptx has no Word styles, so
+  # nothing decided here would be used for them -- and the decision reads
+  # page settings (documentmode, geometry) that belong to PDF, so running it
+  # there put PDF warnings into a web page.
+  #
+  # WORD'S PAGE IS THE REFERENCE DOCUMENT'S, not the PDF settings in the
+  # YAML: a4paper, geometry: and journal mode are LaTeX's and do nothing to
+  # a .docx. apa_docx_page() reads the page and margins out of the reference
+  # document the render uses. A document that names its own reference
+  # document (reference-doc:) gets that document's page, and no rotation:
+  # the landscape section apatablelandscape.lua writes points at header and
+  # footer relationships that exist only in apaquarto.docx.
+  #
+  # AN EXPLICIT font.size IS PRICED AS DELIVERED (the Word style it snaps
+  # to), so the rotation decision is made for the size that will be printed,
+  # as on the LaTeX path; its "too wide even rotated" warning is then true
+  # and is let through. The automatic ladder's warning is still muffled and
+  # re-raised below in Word's own wording.
+  #
+  # col_overhead_in: Word's fixed <w:tblCellMar> is real occupied width the
+  # content model cannot see.
   is_docx <- apa_quarto_docx_target()
-  decision <- withCallingHandlers(
-    # col_overhead_in for Word only: Word's fixed
-    # <w:tblCellMar> is real occupied width the content model cannot see.
-    # HTML has no page (nothing here is fitted) and pptx has no Word styles,
-    # so both keep the model unchanged.
-    apa_layout_decide(plan, landscape = requested,
-                      can_execute_rotation = is_docx,
-                      col_overhead_in =
-                        if (is_docx) APA_WORD_CELL_PADDING_IN else 0),
-    apaTables_ladder_size = function(w) invokeRestart("muffleWarning")
-  )
-  size <- apa_quarto_font_size(plan, font.size = font.size, decision = decision,
-                                is_docx = is_docx)
-  rung <- apa_quarto_size_rung(size)
+  size_arg <- if (is.null(font.size)) NULL else as.numeric(font.size)[1]
+  decision <- NULL
+  if (is_docx) {
+    page <- apa_docx_page()
+    if (isTRUE(page$custom) && isTRUE(requested)) {
+      apa_warn_once("docx-own-reference-rotation", paste0(
+        "A rotated (landscape) page was requested for a table, but the YAML ",
+        "header sets reference-doc: to a different Word reference document, ",
+        "and apaTables can turn a page only with the apaquarto one, so the ",
+        "table has been fitted to the upright page instead with every column ",
+        "kept."))
+    }
+    explicit <- !is.null(size_arg)
+    decision <- withCallingHandlers(
+      apa_layout_decide(plan, geom = page$geom,
+                        geom_landscape = page$geom_landscape,
+                        landscape = requested,
+                        can_execute_rotation = !isTRUE(page$custom),
+                        size = if (explicit) apa_quarto_delivered_size(size_arg),
+                        col_overhead_in = APA_WORD_CELL_PADDING_IN),
+      apaTables_ladder_size = function(w) {
+        if (!explicit) invokeRestart("muffleWarning")
+      }
+    )
+  }
+  size <- if (is_docx || !is.null(size_arg)) {
+    apa_quarto_font_size(plan, font.size = font.size, decision = decision,
+                         is_docx = is_docx)
+  }
+  rung <- if (is_docx) apa_quarto_size_rung(size)
   # An explicit size Word cannot deliver is REPORTED, not silently
   # adjusted. Gated on is_docx because it is Word's style mechanism that
   # imposes the range -- PDF, HTML and slides honor any size exactly -- and
@@ -970,7 +1017,8 @@ apa_quarto_latex_block <- function(x, font.size = NULL) {
   # then NA meaning "measurement decides". The markdown path reads the same
   # precedence, so PDF and Word agree.
   requested <- apa_landscape_request(apa_chunk_landscape(), spec$landscape)
-  executable <- apa_landscape_executable()
+  has_filter <- apa_latex_rotation_available()
+  executable <- has_filter && apa_landscape_executable()
 
   # Coerced ONCE, here, rather than inline in the apa_layout_decide() call
   # below -- apa_quarto_font_size() (called again at the end of this
@@ -1010,7 +1058,15 @@ apa_quarto_latex_block <- function(x, font.size = NULL) {
   # FALSE means the user explicitly declined and got exactly that (also
   # nothing to report), so only TRUE -- an actual request that could not be
   # honored -- is worth a warning, and isTRUE() gives precisely that.
-  if (isTRUE(requested) && !executable) {
+  if (isTRUE(requested) && !has_filter) {
+    warning(paste0(
+      "A rotated (landscape) page was requested for this table, but only the ",
+      "apaquarto formats can turn a page for a table and this document is not ",
+      "rendered with one, so the table has been fitted to the upright page ",
+      "instead with every column kept; render with format: apaquarto-pdf, or ",
+      "save the table as a Word file, to get the rotated page."),
+      call. = FALSE)
+  } else if (isTRUE(requested) && !executable) {
     warning(paste0(
       "A rotated (landscape) page was requested for this table, but only a chunk ",
       "with a label that begins tbl- becomes a table Quarto can rotate, so the ",
@@ -1142,9 +1198,19 @@ apa_meta_div <- function(title_md, note_md) {
 }
 
 # A title or note argument, resolved to markdown -- or NULL if none was
-# given, so the caller knows to fall back to the spec.
+# given, so the caller knows to fall back to the spec. TRUE or FALSE is the
+# reveal.js switch (apa_slide_resolve() reads it before calling this); a
+# document drafted as a deck and rendered to anything else keeps the
+# generated title and note rather than printing "TRUE" as text.
 apa_md_value <- function(v) {
   if (is.null(v)) return(NULL)
+  if (is.logical(v)) {
+    if (length(v) != 1L || is.na(v)) {
+      stop("`title` and `note` must be TRUE, FALSE, a string, or NULL.",
+           call. = FALSE)
+    }
+    return(NULL)
+  }
   if (inherits(v, "apa_richtext")) return(rt_to_markdown(v))
   as.character(v)[1]
 }
@@ -1397,7 +1463,8 @@ apa_quarto_font_size_value <- function(font.size) {
 # the identical LaTeX/markdown routing and the identical meta-div-composition
 # safety without a "called" name to compare the render against. There is
 # nothing to be forgiving ABOUT when no name was ever stated.
-apa_quarto_render <- function(x, title = NULL, note = NULL, font.size = NULL) {
+apa_quarto_render <- function(x, title = NULL, note = NULL, font.size = NULL,
+                              number = NULL) {
   font.size <- apa_quarto_font_size_value(font.size)
   # The pptx check is made FIRST, before any routing decision, and HERE
   # rather than in apa_quarto_dispatch(), because this function has TWO
@@ -1461,14 +1528,22 @@ apa_quarto_render <- function(x, title = NULL, note = NULL, font.size = NULL) {
     # LaTeX and it never becomes a Div node (measured). The div
     # goes inside the SAME asis_output as the longtable so it lands inside
     # the float Quarto builds from this chunk.
+    if (apa_knitting_rmarkdown())
+      return(apa_rmarkdown_frame(latex_block, x, number, title, note))
     return(knitr::asis_output(
       paste0(as.character(latex_block), "\n\n", meta_div)))
   }
 
   # apa_quarto_markdown_block() composes its OWN meta div -- do not add
   # another one here. See the landmine comment above this function.
+  if (apa_knitting_rmarkdown() && apa_quarto_docx_target()) {
+    return(apa_rmarkdown_frame(apa_rmarkdown_docx_body(x, font.size, number),
+                               x, number, title, note))
+  }
   block <- apa_quarto_markdown_block(x, font.size = font.size, title = title,
                                      note = note)
+  if (apa_knitting_rmarkdown())
+    block <- apa_rmarkdown_frame(block, x, number, title, note)
   # Only a pptx render ever sets pptx_notice, and a pptx render always
   # reaches this branch (revealjs_target is NA for it, latex_target FALSE).
   if (is.null(pptx_notice)) return(block)
@@ -1483,7 +1558,10 @@ apa_quarto_dispatch <- function(x, called, title = NULL, note = NULL,
   # route passes -- including apa_quarto_knit_print() (R/quarto.R), which
   # never passes through this function. Only the generic name/target
   # mismatch is handled here.
-  if (!is.na(actual_entry) && !identical(actual_entry, called)) {
+  # The entry-point names and the advice in the message are about the
+  # apaquarto formats, so an R Markdown knit is not told to change them.
+  if (!is.na(actual_entry) && !identical(actual_entry, called) &&
+      !apa_knitting_rmarkdown()) {
     # ONCE per (called, actual) pair per document, via the same
     # apa_warn_once() registry page-geometry.R and docx-landscape.R use for a
     # document-wide fact -- not a per-table one. Without it a manuscript with
@@ -1502,7 +1580,210 @@ apa_quarto_dispatch <- function(x, called, title = NULL, note = NULL,
       paste("quarto-target-mismatch", called, actual, sep = "\r"),
       apa_quarto_target_message(called = called, actual = actual))
   }
-  apa_quarto_render(x, title = title, note = note, font.size = font.size)
+  apa_quarto_render(x, title = title, note = note, font.size = font.size,
+                    number = apa_rmarkdown_number(x))
+}
+
+# --- R Markdown: the number, title and note as paragraphs ----------------
+#
+# In a Quarto render with apaquarto, the number, title and note travel in an
+# empty `::: {.apa-table-meta}` div that apaquarto's filter turns into the
+# APA caption and note. An R Markdown knit (rmarkdown::render(), the Knit
+# button) runs no such filter, so the div would reach the page as nothing
+# and the reader would see significance stars with no key. There the div is
+# replaced by plain paragraphs: the number in bold and the title in italics
+# above the table, the note below it.
+
+# TRUE while Quarto is rendering: Quarto sets these for the R process that
+# knits the document; rmarkdown::render() sets none of them.
+apa_quarto_rendering <- function() {
+  any(nzchar(Sys.getenv(c("QUARTO_DOCUMENT_PATH", "QUARTO_DOCUMENT_FILE",
+                          "QUARTO_PROJECT_DIR"))))
+}
+
+apa_knitting_rmarkdown <- function() {
+  isTRUE(getOption("knitr.in.progress")) && !apa_quarto_rendering()
+}
+
+# The number an R Markdown report prints for a table, counted the way
+# apa.save() counts the tables in one file: a number set when the table was
+# built is kept, and a table left at the default takes the next number
+# after the last numbered table before it. NULL outside an R Markdown knit,
+# where nothing is printed around the table, and for a bare spec, which
+# carries no number.
+#
+# The count lives in this package's own environment, because knitr rolls
+# its options back when a child document ends (a count kept there would
+# let the parent's next table repeat a number the child used). A knitr
+# option holds only a mark that this knit has started counting: knitr
+# clears its options when each top-level knit ends (measured), so the next
+# document finds no mark and starts again at 1. A child sees its parent's
+# mark. Known limits: a cached chunk is replayed without printing, so its
+# table is not counted; and a document whose first table is inside a child
+# starts counting again after that child.
+apa_rmarkdown_count <- new.env(parent = emptyenv())
+
+apa_rmarkdown_number <- function(x) {
+  if (!apa_knitting_rmarkdown() || !inherits(x, "apa_table")) return(NULL)
+  if (!isTRUE(knitr::opts_knit$get("apaTables.counting"))) {
+    knitr::opts_knit$set(apaTables.counting = TRUE)
+    apa_rmarkdown_count$next_number <- 1L
+  }
+  num <- apa_table_number_in_document(x, apa_rmarkdown_count$next_number)
+  if (!is.na(num)) apa_rmarkdown_count$next_number <- num + 1L
+  num
+}
+
+# One run of title text as markdown, italic or not, with any leading or
+# trailing space kept outside the asterisks (markdown does not close an
+# emphasis that ends in a space).
+apa_md_emph_run <- function(text, italic) {
+  core <- sub("^\\s+", "", sub("\\s+$", "", text))
+  if (!nzchar(core) || !italic) return(text)
+  lead <- regmatches(text, regexpr("^\\s*", text))
+  trail <- regmatches(text, regexpr("\\s*$", text))
+  paste0(lead, "*", core, "*", trail)
+}
+
+# The generated title as runs, set in italics as APA sets a table title. A
+# part that is itself italic (a statistic symbol) is set upright inside the
+# italic title, the usual convention.
+apa_rmarkdown_title_runs <- function(x) {
+  t <- as_spec(x)$title
+  runs <- rt_runs(t)
+  lapply(runs, function(r) { r$italic <- !isTRUE(r$italic); r })
+}
+
+apa_rmarkdown_title_md <- function(runs) {
+  one <- function(r) {
+    txt <- gsub("([*^~_])", "\\\\\\1", r$text)
+    if (identical(r$script, "super")) txt <- paste0("^", txt, "^")
+    if (identical(r$script, "sub"))   txt <- paste0("~", txt, "~")
+    apa_md_emph_run(txt, isTRUE(r$italic))
+  }
+  paste0(vapply(runs, one, character(1)), collapse = "")
+}
+
+# The table body for an R Markdown Word document. The markdown table the
+# Quarto route emits takes the type size and cell padding from apaquarto's
+# Word styles; R Markdown's default styles have larger type and padding, so
+# the column shares are too narrow and numbers wrap mid-digit (measured in
+# real Word: "134." / "14*" / "*"). flextable lays the table out itself, as
+# it does for apa.save(): 12 pt, shrunk to the 6.5 in text width of R
+# Markdown's default page when wider, with the same warning below 6 pt.
+# The page cannot be turned here (R Markdown has no landscape section for
+# one table), so a table too wide even in the smallest type is not set
+# clipped: the report says so where the table would be, warns, and goes on.
+# The messages name no function, because on this route the user may have
+# called none.
+apa_rmarkdown_docx_body <- function(x, font.size, number) {
+  ft <- apa_flextable(x)
+  if (!is.null(font.size)) {
+    # the size asked for, exactly (flextable has no whole-point styles to
+    # snap to), with the same warning below 6 pt as every other route; the
+    # column widths are measured again at that size
+    apa_quarto_warn_below_floor(font.size)
+    ft <- flextable::fontsize(ft, size = font.size, part = "all")
+    ft <- flextable::autofit(ft)
+  }
+  label <- if (length(number) == 1 && !is.na(number) && number != 0)
+    sprintf("Table %d", as.integer(number))
+  else sprintf("the table \"%s\"", paste(rt_to_markdown(as_spec(x)$title)))
+  usable <- 6.5
+  if (flextable::flextable_dim(ft)$widths > usable) {
+    asked <- font.size
+    ft <- apa_save_shrink(ft, usable, label, prefix = "", fail = "null")
+    if (is.null(ft)) {
+      msg <- paste0(label, " is too wide for a page of this document even in ",
+                    "the smallest type, so it is not shown; split the ",
+                    "variables into two or more tables, or save it with ",
+                    "apa.save(), which can turn the page.")
+      warning(msg, call. = FALSE)
+      return(knitr::asis_output(paste0("\n\n", msg, "\n\n")))
+    }
+    size <- max(ft$body$styles$text$font.size$data)
+    if (!is.null(asked) && size < asked && size >= APA_SAVE_READABLE_SIZE) {
+      warning(label, " is too wide for the page at the ", format(asked),
+              " pt requested, so it is set in ", format(size), " pt type.",
+              call. = FALSE)
+    }
+  }
+  knitr::knit_print(ft)
+}
+
+# A title given as markdown, set in italics: the text outside any *...* is
+# italicized piece by piece and the parts the writer already marked italic
+# are set upright, as in a generated title. Wrapping the whole string in
+# *...* would break on emphasis inside it ("**M* and ...") and on a space
+# at either end (" * Title *" is read as a list).
+apa_rmarkdown_italic_md <- function(md) {
+  md <- trimws(md)
+  m <- gregexpr("(?<![\\\\*])\\*[^*]+\\*(?!\\*)", md, perl = TRUE)[[1]]
+  if (m[1] == -1) return(apa_md_emph_run(md, TRUE))
+  starts <- as.integer(m)
+  ends <- starts + attr(m, "match.length") - 1L
+  out <- character(0)
+  pos <- 1L
+  for (k in seq_along(starts)) {
+    if (starts[k] > pos) out <- c(out, apa_md_emph_run(substr(md, pos, starts[k] - 1L), TRUE))
+    out <- c(out, substr(md, starts[k] + 1L, ends[k] - 1L))
+    pos <- ends[k] + 1L
+  }
+  if (pos <= nchar(md)) out <- c(out, apa_md_emph_run(substr(md, pos, nchar(md)), TRUE))
+  paste0(out, collapse = "")
+}
+
+# The table framed for R Markdown. For LaTeX the generated title and note
+# are written as LaTeX, as the table itself is, so that symbols such as
+# beta become LaTeX macros: a Greek letter left as a character stops a
+# pdflatex render ("Unicode character not set up for use with LaTeX"), and
+# pdflatex is R Markdown's default engine. A title or note given as an
+# argument is markdown and stays markdown.
+apa_rmarkdown_frame <- function(block, x, number, title, note) {
+  latex <- apa_latex_target()
+  raw <- function(tex) paste0("\n```{=latex}\n", tex, "\n```\n")
+  body <- gsub("::: \\{\\.apa-table-meta[^\n]*\n:::\n?", "", as.character(block))
+  has_number <- length(number) == 1 && !is.na(number) && number != 0
+  number_part <- if (!has_number) "" else if (latex) {
+    raw(paste0("\\noindent\\textbf{Table ", number, "}"))
+  } else paste0("**Table ", number, "**\n\n")
+  given_title <- apa_md_value(title)
+  title_part <- if (!is.null(given_title)) {
+    paste0(apa_rmarkdown_italic_md(given_title), "\n\n")
+  } else if (latex) {
+    raw(paste0("\\noindent ", rt_to_latex(apa_rmarkdown_title_runs(x))))
+  } else paste0(apa_rmarkdown_title_md(apa_rmarkdown_title_runs(x)), "\n\n")
+  given_note <- apa_md_value(note)
+  notes <- as_spec(x)$notes
+  note_part <- if (!is.null(given_note)) {
+    paste0("\n\n*Note*. ", given_note, "\n")
+  } else if (!length(notes)) {
+    ""
+  } else if (latex) {
+    parts <- vapply(notes, rt_to_latex, character(1))
+    parts[1] <- paste0("\\textit{Note}. ", parts[1])
+    raw(paste0("\\noindent ", parts, collapse = "\n\n"))
+  } else {
+    parts <- vapply(notes, rt_to_markdown, character(1))
+    paste0("\n\n*Note*. ", paste(parts, collapse = "\n\n"), "\n")
+  }
+  # A LaTeX table needs longtable, booktabs and array. apaquarto's template
+  # loads them; R Markdown's loads them only when the document happens to
+  # hold a markdown table, so they are asked for here (measured: a report
+  # whose only tables are apaTables tables failed with "Environment
+  # longtable undefined").
+  meta <- if (latex && requireNamespace("rmarkdown", quietly = TRUE)) {
+    lapply(c("longtable", "booktabs", "array"), rmarkdown::latex_dependency)
+  }
+  # APA tables sit at the left margin, as apaquarto's template sets them
+  # (\LTleft = 0pt); R Markdown's centres a longtable. Set for this table
+  # only, inside a group.
+  if (latex) {
+    body <- paste0(raw("\\begingroup\\setlength\\LTleft{0pt}\\setlength\\LTright{\\fill}"),
+                   "\n", body, "\n", raw("\\endgroup"))
+  }
+  knitr::asis_output(paste0("\n", number_part, title_part, body, note_part),
+                     meta = meta)
 }
 
 #' Display an apaTables table in a Quarto document
@@ -1587,8 +1868,9 @@ apa_quarto_dispatch <- function(x, called, title = NULL, note = NULL,
 #' fit even at the smallest readable size is printed smaller still instead --
 #' as small as it has to be, so that no column is cut off. When that takes the
 #' type below 6 points, where an APA table stops being comfortable to read, a
-#' warning in the rendered draft says so and points to \code{\link{apa.save}}
-#' for a full-size Word version; the table itself is still complete. A table
+#' warning in the rendered draft says so; the table itself is still
+#' complete, and splitting the variables into two tables keeps the type
+#' readable. A table
 #' taller than the page continues onto the next one, with the column headings
 #' repeated and the note below the last piece. (On an HTML render there is no
 #' page at all, so none of this applies: nothing rotates and nothing shrinks
@@ -1667,8 +1949,9 @@ apa_quarto_dispatch <- function(x, called, title = NULL, note = NULL,
 #'   kept between 6 and 12, and says in
 #'   the rendered draft when it had to adjust. A size below 6 points, where
 #'   an APA table stops being comfortable to read, warns on every
-#'   destination. Nothing is ever refused or cut off. Default \code{NULL}
-#'   lets apaTables choose.
+#' destination. In a PDF, a size too large for even a rotated page leaves
+#' the right-hand columns cut off, and a warning in the rendered draft says
+#' so. Default \code{NULL} lets apaTables choose.
 #' @return The table, ready for the document (a \code{knit_asis} object).
 #' @seealso
 #' \code{\link{apa.quarto.new}(path = "my-paper")} starts an APA manuscript with the

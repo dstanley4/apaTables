@@ -676,7 +676,7 @@ test_that("a short apaTables table is moved whole at every position on the page"
   }
   cases <- list(
     list(mode = "man", prefix = "W", offsets = seq(4.5, 7.0, by = 0.1),
-         last = "35.62",
+         last = "35.63",
          call = paste0("apa.2way.table(iv1 = gender, iv2 = alcohol, ",
                        "dv = attractiveness, data = goggles, ",
                        "show.conf.interval = TRUE)")),

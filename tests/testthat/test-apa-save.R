@@ -418,3 +418,45 @@ test_that("paper is validated: capitalization forgiven, anything else an error (
      expect_error(apa.save(filename = f, tb, paper = c("us", "a4")),
                   'paper must be "us" or "a4"', fixed = TRUE)
 })
+
+test_that("apa.save() warns below 6 pt and stops when a table cannot fit", {
+  # Driven through chosen page widths so the result does not depend on the
+  # fonts the test machine has.
+  tb <- apa.cor.table(data = attitude)
+  ft <- apaTables:::apa_flextable(tb)
+  w <- flextable::flextable_dim(ft)$widths
+  size_of <- function(x) max(x$body$styles$text$font.size$data)
+
+  # a little too wide: smaller type, still readable, no warning
+  expect_no_warning(ok <- apaTables:::apa_save_shrink(ft, 0.9 * w, "Table 1"))
+  expect_gte(size_of(ok), 6)
+
+  # much too wide: written, with a warning that names the table and the size
+  expect_warning(small <- apaTables:::apa_save_shrink(ft, 0.4 * w, "Table 3"),
+                 "Table 3 is too wide for the page at full size, so it is set in")
+  expect_lt(size_of(small), 6)
+  expect_lte(flextable::flextable_dim(small)$widths, 0.4 * w + 1e-6)
+
+  # cannot fit at any size: an error that says what to do, never flextable's
+  # own warning
+  expect_error(
+    withCallingHandlers(apaTables:::apa_save_shrink(ft, 0.05 * w, "Table 2"),
+                        warning = function(w) stop("leaked: ", conditionMessage(w))),
+    "cannot fit Table 2 on a page", fixed = TRUE)
+})
+
+test_that("a table that cannot fit leaves no file behind", {
+  f <- withr::local_tempfile(fileext = ".docx")
+  testthat::local_mocked_bindings(apa_usable_width = function(rotate, paper) 0.2,
+                                  .package = "apaTables")
+  expect_error(apa.save(filename = f, apa.cor.table(data = attitude)),
+               "no file was written", fixed = TRUE)
+  expect_false(file.exists(f))
+})
+
+test_that("an unnumbered table is named by its title in the messages", {
+  tb <- apa.cor.table(data = attitude, table.number = NA)
+  expect_identical(apaTables:::apa_save_table_label(tb, NA_integer_),
+                   'the table "Descriptive Statistics and Correlations"')
+  expect_identical(apaTables:::apa_save_table_label(tb, 4L), "Table 4")
+})

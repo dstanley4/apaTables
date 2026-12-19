@@ -45,9 +45,9 @@
 #'   extension, if present, is stripped before deriving the two output names:
 #'   \code{apa.quarto.example(filename = "apaTables-examples.qmd")} writes
 #'   \code{apaTables-examples-pdf.qmd} and
-#'   \code{apaTables-examples-docx.qmd}. A bare name (the
-#'   default) is written in the current working directory (the folder R is
-#'   currently using); an absolute or \code{~} path is written wherever it
+#'   \code{apaTables-examples-docx.qmd}. There is no default: the
+#'   function writes files, so it is told where. A bare name is written in
+#'   the current working directory (the folder R is currently using); an absolute or \code{~} path is written wherever it
 #'   points. Alongside the two files, this also creates (or repairs, via
 #'   \code{\link{apa.quarto.setup}}) an \code{_extensions/wjschne/apaquarto}
 #'   folder in the same directory, so both files render without any extra
@@ -81,8 +81,18 @@
 #'                     "apaTables-examples-docx.qmd")))
 #' unlink(file.path(tempdir(), "_extensions"), recursive = TRUE)
 #' @export
-apa.quarto.example <- function(filename = "apaTables-examples.qmd", overwrite = FALSE) {
-  if (!is.character(filename) || length(filename) != 1L || is.na(filename)) {
+apa.quarto.example <- function(filename, overwrite = FALSE) {
+  # No default file name: a function that writes files is told where (CRAN
+  # asks writing functions to have no default path), as apa.save() and
+  # apa.quarto.new() are.
+  if (missing(filename)) {
+    stop("Give apa.quarto.example() a file name, for example ",
+         "apa.quarto.example(filename = \"apaTables-examples.qmd\") ",
+         "writes the examples into the folder R is working in.",
+         call. = FALSE)
+  }
+  if (!is.character(filename) || length(filename) != 1L || is.na(filename) ||
+      !nzchar(filename)) {
     stop("'filename' must be a single file path.", call. = FALSE)
   }
   parent <- dirname(filename)
@@ -116,7 +126,7 @@ apa.quarto.example <- function(filename = "apaTables-examples.qmd", overwrite = 
   # render would fail before any table appeared. `filename` itself is never
   # written (only the two derived -pdf/-docx files are), so normalizePath()
   # must act on its parent directory, not on `filename`.
-  apa.quarto.setup(parent)
+  apa.quarto.setup(path = parent)
 
   # apa_quarto_notify(), not message(): harmless from the console, but a
   # bare message() called from inside a chunk gets typeset into whatever

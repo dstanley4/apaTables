@@ -39,7 +39,10 @@
 #' fit upright is placed on a landscape page at full size. A table too wide
 #' even for a landscape page -- or kept upright with \code{landscape =
 #' FALSE} -- is set in smaller type so that every column is kept; no column
-#' is cut off. To decide the orientation yourself, use the
+#' is cut off. Below 6 point \code{apa.save()} warns, naming the table and
+#' the size it was given, and a table too wide to fit at any size stops
+#' \code{apa.save()} with no file written; split its variables into two
+#' tables. To decide the orientation yourself, use the
 #' \code{landscape} argument of the function that built the table -- for
 #' example \code{apa.cor.table(data = attitude, landscape = TRUE)}; an explicit
 #' value always wins over measurement.
@@ -118,6 +121,7 @@ apa.save <- function(filename, ..., paper = "us") {
           stop("paper must be \"us\" or \"a4\", not \"", paper, "\".")
      }
 
+     apa_check_save_extension(filename)
      ext <- tolower(tools::file_ext(filename))
 
      if (ext %in% c("doc", "rtf")) {
@@ -149,6 +153,38 @@ apa.save <- function(filename, ..., paper = "us") {
 }
 
 
+# flextable writes HTML through rmarkdown, which needs pandoc. Without it
+# flextable stops with "pandoc_available() is not TRUE", which tells a user
+# nothing they can act on.
+apa_check_pandoc_for_html <- function() {
+  if (!apa_pandoc_available()) {
+    stop("Saving a table as an .html file needs pandoc, a free program ",
+         "that R could not find. Install it from ",
+         "https://pandoc.org/installing.html and then restart R, or ",
+         "save the table as a Word file instead, which does not need ",
+         "pandoc: apa.save(filename = \"mytable.docx\", your_table).",
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# Stop on a file name apa.save() cannot write, before anything is done. The
+# builders call it through apa_check_filename(), so a bad name stops before
+# the statistics are computed rather than after, which would lose the table.
+apa_check_save_extension <- function(filename) {
+     ext <- tolower(tools::file_ext(filename))
+     if (ext == "pdf") {
+          stop("apa.save() does not write PDF. For a PDF table, place apa.quarto.pdf() in an apaquarto / Quarto document and render to PDF. See vignette(\"apaquarto-usage\", package = \"apaTables\").", call. = FALSE)
+     }
+     if (!ext %in% c("docx", "html", "doc", "rtf")) {
+          stop(if (nzchar(ext)) sprintf("Unsupported file extension '.%s'. Use .docx or .html.", ext)
+               else "The file name has no extension. Use .docx or .html, for example \"Table1.docx\".",
+               call. = FALSE)
+     }
+     if (ext == "html") apa_check_pandoc_for_html()
+     invisible(ext)
+}
+
 # Table numbers for the tables written to one document. A table built without
 # an explicit table.number is numbered by its position in the document (1, 2,
 # 3, ...); a table the user numbered keeps that number, and the numbering of
@@ -159,21 +195,25 @@ apa_document_numbers <- function(tables) {
      out <- rep(NA_integer_, length(tables))
      next_number <- 1L
      for (i in seq_along(tables)) {
-          num <- tables[[i]]$table_number
-          if (is.null(num) || length(num) != 1L || !is.numeric(num)) num <- NA_integer_
-          num <- if (is.na(num)) NA_integer_ else as.integer(round(num))
-          flag <- tables[[i]]$table_number_explicit
-          # An object built before this field existed (or built by hand) keeps
-          # whatever number it carries.
-          explicit <- if (is.null(flag)) !is.na(num) else isTRUE(flag)
-          if (explicit) {
-               out[i] <- num
-          } else {
-               out[i] <- next_number
-          }
+          out[i] <- apa_table_number_in_document(tables[[i]], next_number)
           if (!is.na(out[i])) next_number <- out[i] + 1L
      }
      out
+}
+
+# One table's number in a document whose next unused number is
+# `next_number`: a number set when the table was built is kept (NA for a
+# table built with table.number = 0, NA or NULL); a table left at the
+# default takes `next_number`. Shared by apa.save() and R Markdown.
+apa_table_number_in_document <- function(tb, next_number) {
+     num <- .subset2(tb, "table_number")
+     if (is.null(num) || length(num) != 1L || !is.numeric(num)) num <- NA_integer_
+     num <- if (is.na(num)) NA_integer_ else as.integer(round(num))
+     flag <- .subset2(tb, "table_number_explicit")
+     # An object built before this field existed (or built by hand) keeps
+     # whatever number it carries.
+     explicit <- if (is.null(flag)) !is.na(num) else isTRUE(flag)
+     if (explicit) num else next_number
 }
 
 
@@ -255,7 +295,7 @@ apa_save_docx <- function(filename, tables, paper = "us") {
           rotate <- apa_save_rotate(width, tb$landscape, paper)
           usable <- apa_usable_width(rotate, paper)
           if (width > usable) {
-               ft <- flextable::fit_to_width(ft, max_width = usable)
+               ft <- apa_save_shrink(ft, usable, apa_save_table_label(tb, numbers[i]))
           }
           doc <- flextable::body_add_flextable(doc, ft, align = "left")
           doc <- officer::body_add_fpar(doc, blank_par)
@@ -279,6 +319,48 @@ apa_save_docx <- function(filename, tables, paper = "us") {
      print(doc, target = filename)
 }
 
+# Below this size the type in a saved Word table is hard to read; the same
+# floor the Quarto routes warn at.
+APA_SAVE_READABLE_SIZE <- 6
+
+# How a message names a table: by its number, or by its title when the
+# table has no number.
+apa_save_table_label <- function(tb, number) {
+     if (!is.na(number)) sprintf("Table %d", number)
+     else sprintf("the table \"%s\"", apa.caption(tb))
+}
+
+# Shrink a table's type until it fits `usable` inches. flextable lowers the
+# type a point at a time and gives up (with a warning of its own about
+# "negative font sizes") when it reaches the smallest size; that warning is
+# replaced here by one that says what happened and what to do. A table that
+# still does not fit stops apa.save() before any file is written: a table
+# running past the margin would be laid out wrong. Below the readable floor
+# the table is written, with a warning that names the size.
+# `prefix` names the function the user called ("apa.save(): "), or is "" on
+# a route where the user called none (a table printed in an R Markdown
+# report). `fail = "stop"` stops when the table cannot fit (apa.save() then
+# writes no file); `fail = "null"` returns NULL, so a report can say so in
+# place of the table and go on knitting.
+apa_save_shrink <- function(ft, usable, label, prefix = "apa.save(): ",
+                            fail = "stop") {
+     ft <- suppressWarnings(flextable::fit_to_width(ft, max_width = usable))
+     if (flextable::flextable_dim(ft)$widths > usable + 1e-6) {
+          if (identical(fail, "null")) return(NULL)
+          stop("apa.save() cannot fit ", label, " on a page: it is too wide ",
+               "even in the smallest type, so no file was written. Split ",
+               "the variables into two or more tables.", call. = FALSE)
+     }
+     size <- max(ft$body$styles$text$font.size$data)
+     if (size < APA_SAVE_READABLE_SIZE) {
+          warning(prefix, label, " is too wide for the page at full ",
+                  "size, so it is set in ", format(size), " pt type, which ",
+                  "is hard to read; consider splitting the variables into ",
+                  "two tables.", call. = FALSE)
+     }
+     ft
+}
+
 # The Note paragraph: italic "Note" with a roman period (APA style), then each
 # spec note entry with its richtext styling (italics, super/subscripts)
 # preserved. Entries after the first start on their own line -- the
@@ -290,7 +372,7 @@ apa_note_fpar <- function(tb, note_fp, body_fp) {
           for (k in seq_along(spec$notes)) {
                if (k > 1L) parts <- c(parts, list(officer::run_linebreak()))
                rt <- spec$notes[[k]]
-               runs <- if (is.character(rt)) list(rt_run(rt)) else unclass(rt)
+               runs <- rt_runs(rt)
                parts <- c(parts, lapply(runs, rt_run_to_ftext))
           }
      } else {
@@ -319,17 +401,7 @@ rt_run_to_ftext <- function(r) {
 # the same numbers.
 apa_save_html <- function(filename, tables) {
   apa_require_flextable()
-     # flextable writes HTML through rmarkdown, which needs pandoc. Without
-     # it flextable stops with "pandoc_available() is not TRUE", which tells a
-     # user nothing they can act on.
-     if (!apa_pandoc_available()) {
-          stop("Saving a table as an .html file needs pandoc, a free program ",
-               "that R could not find. Install it from ",
-               "https://pandoc.org/installing.html and then restart R, or ",
-               "save the table as a Word file instead, which does not need ",
-               "pandoc: apa.save(filename = \"mytable.docx\", your_table).",
-               call. = FALSE)
-     }
+     apa_check_pandoc_for_html()
      numbers <- apa_document_numbers(tables)
      args <- lapply(seq_along(tables),
                     function(i) apa_html_flextable(tables[[i]], numbers[i]))
@@ -376,7 +448,7 @@ apa_html_chunk <- function(r) {
 apa_html_caption_paragraph <- function(tb, number) {
      spec <- tryCatch(as_spec(tb), error = function(e) NULL)
      runs <- if (!is.null(spec) && !is.null(spec$title)) {
-          if (is.character(spec$title)) list(rt_run(spec$title)) else unclass(spec$title)
+          rt_runs(spec$title)
      } else list()
      # An APA table title is italic as a whole; any super/subscripts within it
      # are kept.
@@ -403,7 +475,7 @@ apa_html_note_paragraphs <- function(tb) {
      out <- vector("list", length(entries))
      for (k in seq_along(entries)) {
           rt <- entries[[k]]
-          runs <- if (is.character(rt)) list(rt_run(rt)) else unclass(rt)
+          runs <- rt_runs(rt)
           chunks <- lapply(runs, apa_html_chunk)
           if (k == 1L) {
                chunks <- c(list(apa_html_chunk(rt_run("Note", italic = TRUE)),

@@ -151,7 +151,7 @@ test_that("template-style landscape markers produce a rotated PDF page", {
   expect_gt(length(rots), 0)
   # and the rightmost column header actually made it onto the page. The
   # fixture's columns are Predictor | b | 95% CI | beta | 95% CI |
-  # Unique R2 | 95% CI | r | Fit, so "CI" is columns 3, 5 and 7 of 9 and
+  # sr2 | 95% CI | r | Fit, so "CI" is columns 3, 5 and 7 of 9 and
   # matches with the right half of the table clipped away. "Fit" is the
   # last column, and it is the branch's headline claim -- a rotated page
   # holding a table laid out for it -- that this asserts.
