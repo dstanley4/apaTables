@@ -99,7 +99,9 @@ test_that("a title given as markdown is italic run by run", {
 })
 
 test_that("R Markdown counts tables across a child document", {
-  dir <- withr::local_tempdir()
+  # forward slashes: a Windows path written into a chunk option is R code,
+  # where "C:\\Users" would read as an escape
+  dir <- normalizePath(withr::local_tempdir(), winslash = "/")
   writeLines(c("```{r, echo = FALSE}", "apaTables::apa.cor.table(data = attitude[, 1:3])", "```"),
              file.path(dir, "child.Rmd"))
   code <- paste(

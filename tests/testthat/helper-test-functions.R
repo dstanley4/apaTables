@@ -1,9 +1,12 @@
 # TRUE when a CSS rule flextable wrote raises its run as a superscript.
 # flextable 0.9.12 writes vertical-align:super; 0.9.10, which DESCRIPTION
 # still allows, writes position: relative with a bottom offset (a subscript
-# gets a top offset instead, so this does not match one).
+# gets a top offset instead, so this does not match one); 0.10.x writes
+# vertical-align with a length, positive for a superscript (3.74pt) and
+# negative for a subscript (-0.77pt), so only an unsigned length matches.
 css_is_superscript <- function(rule) {
   grepl("vertical-align:\\s*super", rule) ||
+    grepl("vertical-align:\\s*[0-9.]+pt", rule) ||
     grepl("position:\\s*relative;\\s*bottom:\\s*[0-9.]+pt", rule)
 }
 

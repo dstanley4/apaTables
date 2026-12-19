@@ -281,6 +281,11 @@ apa_flextable_theme <- function(ft) {
   ft <- flextable::font(ft, fontname = "Times New Roman", part = "all")
   ft <- flextable::fontsize(ft, size = 12, part = "all")
   ft <- flextable::padding(ft, padding.top = 1, padding.bottom = 1, part = "all")
+  # Single spacing, said explicitly rather than left to flextable's default.
+  # (flextable 0.10 writes single spacing in HTML as the font's natural line
+  # height, about 1.15 for Times New Roman, to match Word; 0.9 wrote 1.
+  # Word output is single, w:line = 240, under both.)
+  ft <- flextable::line_spacing(ft, space = 1, part = "all")
   ft <- flextable::autofit(ft)
   ft
 }

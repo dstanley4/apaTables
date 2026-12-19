@@ -31,7 +31,15 @@ test_that("apa_flextable HTML output is stable (snapshot)", {
   html <- gsub("id=\"[^\"]+\"", "id=\"X\"", html)
   # strip volatile hash-based CSS class names (e.g., cl-4ff62982 -> cl-X)
   html <- gsub("cl-[0-9a-f]{8}", "cl-X", html)
+  # flextable writes single spacing as line-height 1 (0.9.x) or as the
+  # font's natural line height, 1.15 for Times New Roman (0.10.x): the
+  # number is flextable's, so it is normalised here and the setting apaTables
+  # makes -- single spacing in every cell -- is checked directly below.
+  html <- gsub("line-height: [0-9.]+;", "line-height: 1;", html)
   expect_snapshot(cat(html))
+  for (part in c("header", "body")) {
+    expect_true(all(ft[[part]]$styles$pars$line_spacing$data == 1), info = part)
+  }
 })
 
 test_that("composed flextable cells use the APA theme font, not officer's Arial default", {
